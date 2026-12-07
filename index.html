@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-  <title>БРЕНДОВ ГОРОД: Финальная Империя</title>
+  <title>БРЕНДОВ ГОРОД: Абсолютная Империя</title>
   <style>
     * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',Arial,sans-serif; user-select:none; -webkit-user-select:none; }
     body { background:#000; overflow:hidden; color:#fff; touch-action: none; }
@@ -50,7 +50,7 @@
 
     <div id="main-menu">
       <h1>БРЕНДОВ ГОРОД</h1>
-      <p style="color:#aaa; margin-bottom:20px;">Полный RP: Бизнес, Власть, Церковь</p>
+      <p style="color:#aaa; margin-bottom:20px;">Абсолютная RP-Империя</p>
       <button class="menu-btn" id="btn-new">Начать игру</button>
     </div>
 
@@ -70,7 +70,7 @@
     let scene, camera, renderer, clock;
     let player, cityGroup, interiorGroup;
     let buildings = [], cars = [], npcs = [], airplane;
-    let interiorMarkers = [], interiorNPCs = [];
+    let interiorMarkers = [];
     let keys = {}, joyActive = false, joyVec = {x:0, y:0};
     let isInCar = false, currentCar = null, isInPlane = false;
     let velY = 0, isGrounded = true, isInsideInterior = false;
@@ -78,8 +78,8 @@
     
     // Прогресс
     let money = 100000, rank = "Мирянин", clergyType = "", authority = 0;
-    let playerBodyMesh;
     let playerParish = null;
+    let playerBodyMesh;
 
     function startGame() {
       document.getElementById('main-menu').classList.add('hidden');
@@ -124,6 +124,8 @@
         createBuilding("Церковь", 0, 150, 0xdddccc, 50, 30, 50);
         createBuilding("Мэрия", -100, 300, 0x1e3a8a, 50, 40, 50);
         createBuilding("Синод", 0, 400, 0x800080, 60, 40, 60);
+        addNPC("Семинарист", 0xffffff, -200, 80, "student");
+        addNPC("Гражданин", 0x888888, 100, 100, "citizen");
       } else {
         createBuilding("Кафедральный Собор", 0, 150, 0xffffff, 60, 50, 60);
         createBuilding("Правительство", -100, 300, 0x7c1d1d, 60, 50, 60);
@@ -326,6 +328,11 @@
           if(confirm("Епископ рукополагает вас в Иеромонаха?")) { rank = "Иеромонах"; updateHUD(); }
         } else if(rank === "Иеромонах") {
           if(confirm("Собор Епископов избирает вас Епископом?")) { rank = "Епископ"; updateHUD(); }
+        } else if(rank === "Епископ") {
+          if(confirm("Вы хотите стать Патриархом? (Требуется Синод)")) { 
+            if(authority > 80) { rank = "Патриарх"; updateHUD(); showToast("☦️ Вы избраны Патриархом!"); }
+            else showToast("Мало авторитета для Патриарха.");
+          }
         }
       }
       else if(action === "liturgy") {
