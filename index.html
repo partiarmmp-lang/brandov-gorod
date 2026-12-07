@@ -5,36 +5,24 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
   <title>БРЕНДОВ ГОРОД 3D</title>
   <link rel="stylesheet" href="style.css">
-  <!-- Подключаем 3D-движок Three.js -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
   <div id="game">
     <div id="canvas-container"></div>
-
     <div id="hud">
       <div class="hud-item">💵 <span id="money">10000</span> ₽</div>
       <div class="hud-item">⭐ <span id="reputation">0</span></div>
       <div class="hud-item">🏛️ <span id="cityrank">Гражданин</span></div>
       <div class="hud-item">🕐 <span id="clock">08:00</span></div>
     </div>
-
-    <div id="hint">Кликните по экрану для управления. WASD — движение, E — взаимодействие.</div>
-
-    <div id="interact-menu" class="hidden">
-      <div id="interact-title"></div>
-      <div id="interact-options"></div>
-    </div>
-
     <div id="main-menu">
       <h1>БРЕНДОВ ГОРОД 3D</h1>
-      <p class="subtitle">Теперь с объемными домами и камерой от третьего лица</p>
+      <p class="subtitle">Стреляй, покупай, разрушай!</p>
       <button id="btn-new">Новая игра</button>
     </div>
-
     <div id="toast-container"></div>
     
-    <!-- Мобильный джойстик -->
     <div id="mobile-controls">
       <div class="joystick-container">
         <div class="joystick-base">
@@ -42,9 +30,9 @@
         </div>
       </div>
       <button class="action-btn" id="btn-action">E</button>
+      <button class="shoot-btn" id="btn-shoot">🔫</button>
     </div>
   </div>
-
   <script src="js/audio.js"></script>
   <script src="js/economy.js"></script>
   <script src="js/ui.js"></script>
