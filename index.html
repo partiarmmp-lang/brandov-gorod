@@ -32,6 +32,16 @@
     #toast-container { position:absolute; top:20px; right:20px; display:flex; flex-direction:column; gap:10px; z-index:300; pointer-events:none; }
     .toast { background: rgba(10, 10, 15, 0.95); padding: 12px 20px; border-radius: 8px; border-left: 4px solid #4caf50; animation: slideIn 0.3s ease; font-size: 14px; }
     @keyframes slideIn { from{transform:translateX(400px);opacity:0} to{transform:translateX(0);opacity:1} }
+
+    /* Оверлей для интерьеров */
+    #interior-overlay { position:absolute; inset:0; background:#000; z-index:150; display:none; flex-direction:column; align-items:center; justify-content:center; }
+    #interior-overlay.active { display:flex; }
+    .interior-bg { position:absolute; inset:0; opacity:0.6; background-size:cover; background-position:center; }
+    .interior-ui { position:relative; z-index:2; text-align:center; background:rgba(0,0,0,0.8); padding:40px; border-radius:20px; border:2px solid #ffcc00; max-width: 90%; }
+    .interior-ui h2 { color:#ffcc00; margin-bottom:20px; }
+    .interior-ui button { display:block; width:100%; padding:15px; margin:10px 0; background:#2a2a2a; color:#fff; border:1px solid #444; border-radius:8px; cursor:pointer; font-size:16px; }
+    .interior-ui button:hover { background:#ffcc00; color:#000; }
+    .close-btn { background:#c0392b !important; color:#fff !important; margin-top:20px; }
   </style>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
@@ -48,7 +58,7 @@
 
     <div id="main-menu">
       <h1>БРЕНДОВ ГОРОД RP</h1>
-      <p style="color:#aaa; margin-bottom:20px;">Полный симулятор: Карьера, Церковь, Политика</p>
+      <p style="color:#aaa; margin-bottom:20px;">Иерархия, Интерьеры, Физика</p>
       <button class="menu-btn" id="btn-new">Начать игру</button>
     </div>
 
@@ -62,20 +72,36 @@
       <button class="btn" id="btn-jump">⬆️</button>
       <button class="btn" id="btn-shoot">🔫</button>
     </div>
+
+    <!-- Оверлей для внутренних помещений -->
+    <div id="interior-overlay">
+      <div class="interior-bg" id="interior-bg"></div>
+      <div class="interior-ui">
+        <h2 id="interior-title">Название здания</h2>
+        <div id="interior-content"></div>
+        <button class="close-btn" id="btn-close-interior">Выйти на улицу</button>
+      </div>
+    </div>
   </div>
 
   <script>
     let scene, camera, renderer, clock;
     let player, buildings = [], cars = [], cops = [], bullets = [];
     let keys = {}, joyActive = false, joyVec = {x:0, y:0};
-    let isInCar = false, currentCar = null;
-    let wantedLevel = 0, velY = 0, isGrounded = true, isInCourt = false;
+    let isInCar = false, currentCar = null, isInPlane = false;
+    let wantedLevel = 0, velY = 0, isGrounded = true, isInCourt = false, isInside = false;
     
-    // Прогресс
-    let money = 10000, rank = "Мирянин", isMarried = false, isBlackClergy = false;
+    // Прогресс и иерархия
+    let money = 10000;
+    let rank = "Мирянин";
+    let isBlackClergy = false;
+    let isMarried = false;
+    let hierarchy = {
+      white: ["Семинарист", "Дьякон", "Иерей", "Протоиерей"],
+      black: ["Послушник", "Монах", "Иеромонах", "Игумен", "Архимандрит", "Епископ", "Архиепископ", "Митрополит", "Патриарх"]
+    };
 
     // Текстуры
-    const texLoader = new THREE.TextureLoader();
     const buildingTexCanvas = document.createElement('canvas'); buildingTexCanvas.width = 128; buildingTexCanvas.height = 128;
     const ctx = buildingTexCanvas.getContext('2d'); ctx.fillStyle = '#666'; ctx.fillRect(0,0,128,128);
     ctx.fillStyle = '#88bbff'; for(let y=10; y<128; y+=20) { for(let x=10; x<128; x+=20) { if(Math.random()>0.3) ctx.fillRect(x, y, 15, 15); } }
@@ -97,7 +123,6 @@
       const sun = new THREE.DirectionalLight(0xffffff, 0.8);
       sun.position.set(50, 100, 50); sun.castShadow = true; scene.add(sun);
 
-      // Земля и дороги
       const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: 0x2d5a27 }));
       ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
@@ -109,6 +134,7 @@
 
       createCity();
       createCars();
+      createAirport();
       createPlayer();
       setupControls();
       clock = new THREE.Clock();
@@ -116,22 +142,16 @@
     }
 
     function createLabel(text, x, y, z) {
-      const canvas = document.createElement('canvas');
-      canvas.width = 256; canvas.height = 64;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(0,0,256,64);
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 30px Arial'; ctx.textAlign = 'center';
-      ctx.fillText(text, 128, 42);
+      const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 64;
+      const ctx = canvas.getContext('2d'); ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(0,0,256,64);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 24px Arial'; ctx.textAlign = 'center'; ctx.fillText(text, 128, 42);
       const tex = new THREE.CanvasTexture(canvas);
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
-      sprite.position.set(x, y, z); sprite.scale.set(30, 7.5, 1);
-      scene.add(sprite);
+      sprite.position.set(x, y, z); sprite.scale.set(30, 7.5, 1); scene.add(sprite);
     }
 
     function createCity() {
       const colors = [0x8b6f47, 0x4a7c59, 0x3d5a80, 0x7c4a4a, 0x5c2d91];
-      
-      // Обычные здания
       for (let x = -800; x <= 800; x += 100) {
         for (let z = 50; z <= 800; z += 100) {
           if (x % 100 === 0 || z % 100 === 0) continue;
@@ -142,20 +162,15 @@
         }
       }
 
-      // Спец. здания с табличками
-      addSpecialBuilding("Семинария (Белое)", -200, 100, 0xffffff);
-      addSpecialBuilding("Монастырь (Черное)", 200, 100, 0x333333);
-      addSpecialBuilding("ЗАГС", 0, 150, 0xffc0cb);
-      addSpecialBuilding("Мэрия", -100, 300, 0x1e3a8a);
-      addSpecialBuilding("Парламент", 100, 300, 0x7c1d1d);
-      addSpecialBuilding("Казино", 300, 300, 0xffd700);
-      addSpecialBuilding("Церковный Суд", -200, 200, 0x8b0000);
+      addSpecialBuilding("Церковь", 0, 100, 0xffffff, 'church');
+      addSpecialBuilding("Семинария", -200, 100, 0xdddddd, 'seminary');
+      addSpecialBuilding("Монастырь", 200, 100, 0x333333, 'monastery');
     }
 
-    function addSpecialBuilding(name, x, z, color) {
+    function addSpecialBuilding(name, x, z, color, type) {
       const b = new THREE.Mesh(new THREE.BoxGeometry(40, 30, 40), new THREE.MeshLambertMaterial({ color: color, map: buildingTex }));
       b.position.set(x, 15, z); b.castShadow = true; b.receiveShadow = true;
-      b.userData = { name: name };
+      b.userData = { name: name, type: type };
       scene.add(b); buildings.push(b);
       createLabel(name, x, 35, z);
     }
@@ -179,6 +194,23 @@
         car.userData = { speed: (Math.random() > 0.5 ? 1 : -1) * type.speed, isCar: true, health: 100 };
         scene.add(car); cars.push(car);
       }
+    }
+
+    function createAirport() {
+      const runway = new THREE.Mesh(new THREE.PlaneGeometry(80, 600), new THREE.MeshLambertMaterial({ color: 0x444444 }));
+      runway.rotation.x = -Math.PI / 2; runway.position.set(-700, 0.1, -700); scene.add(runway);
+      
+      const plane = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 25, 16), new THREE.MeshLambertMaterial({ color: 0xffffff }));
+      body.rotation.x = Math.PI / 2; body.position.y = 4; plane.add(body);
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(30, 0.5, 5), new THREE.MeshLambertMaterial({ color: 0xdddddd }));
+      wing.position.set(0, 4, 0); plane.add(wing);
+      
+      plane.position.set(-700, 0, -700);
+      plane.userData = { isPlane: true };
+      scene.add(plane);
+      createLabel("Самолет", -700, 20, -700);
+      cars.push(plane); // Добавляем в массив, чтобы можно было сесть
     }
 
     function createPlayer() {
@@ -218,8 +250,7 @@
         const dist = Math.hypot(dx, dy);
         if(dist > 40) { dx = (dx/dist)*40; dy = (dy/dist)*40; }
         stick.style.transform = `translate(${dx}px, ${dy}px)`;
-        joyVec.x = dx / 40; 
-        joyVec.y = dy / 40; 
+        joyVec.x = dx / 40; joyVec.y = dy / 40; 
       };
 
       base.addEventListener('touchstart', e => { joyActive = true; moveJoy(e); }, {passive: false});
@@ -229,123 +260,136 @@
       document.getElementById('btn-action').onclick = interact;
       document.getElementById('btn-jump').onclick = jump;
       document.getElementById('btn-shoot').onclick = shoot;
+      document.getElementById('btn-close-interior').onclick = closeInterior;
     }
 
     function interact() {
-      if(isInCourt) return;
+      if(isInCourt || isInside) return;
 
-      if(isInCar) {
-        isInCar = false;
+      if(isInCar || isInPlane) {
+        isInCar = false; isInPlane = false;
         player.position.copy(currentCar.position); player.position.y = 0;
         player.visible = true; currentCar = null;
         document.getElementById('location').textContent = '📍 Улица';
         return;
       }
 
-      let nearCar = null, minDist = 15;
+      let nearCar = null, minDist = 20;
       cars.forEach(c => {
         const d = player.position.distanceTo(c.position);
         if(d < minDist) { minDist = d; nearCar = c; }
       });
       if(nearCar) {
-        isInCar = true; currentCar = nearCar; player.visible = false;
-        document.getElementById('location').textContent = '📍 В машине';
+        if(nearCar.userData.isPlane) { isInPlane = true; showToast("✈️ Вы в самолете. Взлетаем!"); }
+        else { isInCar = true; }
+        currentCar = nearCar; player.visible = false;
+        document.getElementById('location').textContent = '📍 В транспорте';
         return;
       }
 
       let bldNear = null;
       buildings.forEach(b => {
-        if(b.userData && b.userData.name && player.position.distanceTo(b.position) < 30) bldNear = b;
+        if(b.userData && b.userData.type && player.position.distanceTo(b.position) < 30) bldNear = b;
       });
 
-      if(bldNear) handleBuildingInteraction(bldNear.userData.name);
+      if(bldNear) openInterior(bldNear.userData.type);
     }
 
-    function handleBuildingInteraction(name) {
-      if(name === 'Семинария (Белое)') {
-        if(rank === "Мирянин") {
-          if(confirm("Поступить в Семинарию (Белое духовенство)?")) {
-            rank = "Семинарист (Белый)"; isBlackClergy = false; updateHUD();
-          }
-        } else if(rank === "Семинарист (Белый)") {
-          if(confirm("Принять сан Дьякона?")) { rank = "Дьякон"; updateHUD(); }
-        } else if(rank === "Дьякон") {
-          if(confirm("Принять сан Иерея?")) { rank = "Иерей"; updateHUD(); }
-        }
+    // === ИНТЕРЬЕРЫ ===
+    function openInterior(type) {
+      isInside = true;
+      const overlay = document.getElementById('interior-overlay');
+      const title = document.getElementById('interior-title');
+      const content = document.getElementById('interior-content');
+      const bg = document.getElementById('interior-bg');
+      
+      overlay.classList.add('active');
+      content.innerHTML = '';
+
+      if(type === 'church') {
+        title.textContent = "⛪ Православный Храм";
+        bg.style.backgroundImage = "url('https://upload.wikimedia.org/wikipedia/commons/thumb/8/8a/Orthodox_church_interior.jpg/800px-Orthodox_church_interior.jpg')";
+        content.innerHTML = `
+          <p>Вы внутри храма. Горят свечи, висят иконы.</p>
+          <button onclick="churchAction('pray')">🙏 Помолиться (+Репутация)</button>
+          <button onclick="churchAction('candle')">🕯️ Поставить свечу (100 ₽)</button>
+        `;
       } 
-      else if(name === 'Монастырь (Черное)') {
-        if(rank === "Мирянин" && !isMarried) {
-          if(confirm("Поступить в Монастырь (Черное духовенство)?\nОбет безбрачия.")) {
-            rank = "Послушник"; isBlackClergy = true; updateHUD();
-          }
-        } else if(rank === "Послушник") {
-          if(confirm("Принять постриг (Монах)?")) { rank = "Монах"; updateHUD(); }
-        } else if(rank === "Монах") {
-          if(confirm("Стать Иеромонахом?")) { rank = "Иеромонах"; updateHUD(); }
-        } else if(rank === "Иеромонах") {
-          if(confirm("Стать Епископом?")) { rank = "Епископ"; updateHUD(); }
-        } else if(rank === "Епископ") {
-          if(confirm("Стать Патриархом?")) { rank = "Патриарх"; updateHUD(); }
+      else if(type === 'seminary') {
+        title.textContent = "🎓 Семинария (Белое духовенство)";
+        bg.style.backgroundImage = "url('https://upload.wikimedia.org/wikipedia/commons/thumb/0/0b/Seminary_classroom.jpg/800px-Seminary_classroom.jpg')";
+        let buttons = `<p>Вы в классе семинарии. Здесь обучают белое духовенство (можно жениться).</p>`;
+        
+        if(rank === "Мирянин") buttons += `<button onclick="seminaryAction('enter_white')">Поступить (Белое)</button>`;
+        else if(rank === "Семинарист" && !isBlackClergy) {
+          buttons += `<button onclick="seminaryAction('ordination_diac')">Рукоположить в Дьякона (Иерей должен провести обряд)</button>`;
         }
-      }
-      else if(name === 'ЗАГС') {
-        if(!isBlackClergy) {
-          if(!isMarried) {
-            if(confirm("Жениться? (5000 ₽)")) {
-              if(money >= 5000) { money -= 5000; isMarried = true; updateHUD(); showToast("💍 Вы женились!"); }
-              else showToast("Не хватает денег!");
-            }
-          } else showToast("Вы уже женаты.");
-        } else showToast("Черное духовенство не может жениться!");
-      }
-      else if(name === 'Церковный Суд') {
-        if(confirm("Покаяться?")) { wantedLevel = 0; document.getElementById('wanted-hud').style.display='none'; showToast("⚖️ Отпущены."); }
-      }
-      else if(name === 'Мэрия') {
-        if(confirm("Стать Мэром? (Нужно 50 000 ₽)")) {
-          if(money >= 50000) { money -= 50000; showToast("🏛️ Вы Мэр!"); }
-          else showToast("Нужно 50 000 ₽");
+        else if(rank === "Дьякон" && !isBlackClergy) {
+          buttons += `<button onclick="seminaryAction('ordination_priest')">Рукоположить в Иерея (Иерарх должен провести обряд)</button>`;
         }
+        else buttons += `<p>Вы уже получили образование.</p>`;
+        content.innerHTML = buttons;
       }
-      else if(name === 'Парламент') {
-        if(confirm("Стать Президентом? (Нужно 200 000 ₽)")) {
-          if(money >= 200000) { money -= 200000; showToast("🌍 Вы Президент!"); }
-          else showToast("Нужно 200 000 ₽");
-        }
-      }
-      else if(name === 'Казино') {
-        if(confirm("Сыграть в рулетку? (Ставка 1000 ₽)")) {
-          if(money >= 1000) {
-            money -= 1000;
-            if(Math.random() > 0.5) { money += 2000; showToast("🎰 Выиграли 2000 ₽!"); }
-            else showToast("🎰 Проиграли 1000 ₽...");
-            document.getElementById('money').textContent = money;
-          } else showToast("Нет денег!");
-        }
+      else if(type === 'monastery') {
+        title.textContent = "⛪ Монастырь (Черное духовенство)";
+        bg.style.backgroundImage = "url('https://upload.wikimedia.org/wikipedia/commons/thumb/d/d0/Orthodox_monastery.jpg/800px-Orthodox_monastery.jpg')";
+        let buttons = `<p>Вы в монастыре. Здесь готовят черное духовенство (целибат).</p>`;
+        
+        if(rank === "Мирянин" && !isMarried) buttons += `<button onclick="seminaryAction('enter_black')">Поступить (Послушник)</button>`;
+        else if(rank === "Послушник") buttons += `<button onclick="seminaryAction('monk')">Принять монашеский постриг</button>`;
+        else if(rank === "Монах") buttons += `<button onclick="seminaryAction('hieromonk')">Стать Иеромонахом</button>`;
+        else if(rank === "Иеромонах") buttons += `<button onclick="seminaryAction('bishop')">Стать Епископом (Только для монахов!)</button>`;
+        else if(rank === "Епископ") buttons += `<button onclick="seminaryAction('patriarch')">Стать Патриархом</button>`;
+        else buttons += `<p>Вы уже достигли высшего сана.</p>`;
+        content.innerHTML = buttons;
       }
     }
 
+    function closeInterior() {
+      isInside = false;
+      document.getElementById('interior-overlay').classList.remove('active');
+    }
+
+    window.churchAction = function(action) {
+      if(action === 'pray') { showToast("🙏 Вы помолились."); }
+      if(action === 'candle') { 
+        if(money >= 100) { money -= 100; document.getElementById('money').textContent = money; showToast("🕯️ Свеча поставлена."); }
+        else showToast("Не хватает денег.");
+      }
+    };
+
+    window.seminaryAction = function(action) {
+      if(action === 'enter_white') { rank = "Семинарист"; isBlackClergy = false; showToast("🎓 Вы поступили в Семинарию."); }
+      else if(action === 'ordination_diac') { rank = "Дьякон"; showToast("☦️ Вы рукоположены в Дьяконы."); }
+      else if(action === 'ordination_priest') { rank = "Иерей"; showToast("☦️ Вы рукоположены в Иерея."); }
+      
+      else if(action === 'enter_black') { rank = "Послушник"; isBlackClergy = true; showToast("⛪ Вы в монастыре (Послушник)."); }
+      else if(action === 'monk') { rank = "Монах"; showToast("☦️ Вы приняли постриг."); }
+      else if(action === 'hieromonk') { rank = "Иеромонах"; showToast("☦️ Вы стали Иеромонахом."); }
+      else if(action === 'bishop') { rank = "Епископ"; showToast("👑 Вы стали Епископом."); }
+      else if(action === 'patriarch') { rank = "Патриарх"; showToast("👑 Вы стали Патриархом!"); }
+      
+      updateHUD();
+      openInterior(isBlackClergy ? 'monastery' : 'seminary'); // Обновляем меню
+    };
+
+    // === ОСТАЛЬНОЕ ===
     function updateHUD() {
       document.getElementById('status-hud').style.display = 'block';
-      document.getElementById('status-text').textContent = rank + (isMarried ? " (Женат)" : "");
+      document.getElementById('status-text').textContent = rank + (isBlackClergy ? " (Черное)" : " (Белое)") + (isMarried ? " [Женат]" : "");
     }
 
-    function jump() { if(isGrounded && !isInCar && !isInCourt) { velY = 20; isGrounded = false; } }
+    function jump() { if(isGrounded && !isInCar && !isInPlane && !isInCourt && !isInside) { velY = 20; isGrounded = false; } }
 
     function shoot() {
-      if(isInCar || isInCourt) return;
+      if(isInCar || isInPlane || isInCourt || isInside) return;
       const b = new THREE.Mesh(new THREE.SphereGeometry(0.3), new THREE.MeshBasicMaterial({color: 0xff0000}));
       b.position.copy(player.position); b.position.y += 2;
       const dx = Math.sin(player.rotation.y), dz = Math.cos(player.rotation.y);
       b.position.x += dx * 2; b.position.z += dz * 2;
       b.userData = { v: new THREE.Vector3(dx, 0, dz).multiplyScalar(80), life: 100 };
       scene.add(b); bullets.push(b);
-      
-      if(wantedLevel === 0) {
-        wantedLevel = 1;
-        document.getElementById('wanted-hud').style.display = 'block';
-        spawnCops();
-      }
+      if(wantedLevel === 0) { wantedLevel = 1; document.getElementById('wanted-hud').style.display = 'block'; spawnCops(); }
     }
 
     function spawnCops() {
@@ -361,9 +405,9 @@
     function animate() {
       requestAnimationFrame(animate);
       const delta = clock.getDelta();
-      if(isInCourt) return; 
+      if(isInCourt || isInside) return; 
 
-      let speed = isInCar ? 60 : 25;
+      let speed = isInPlane ? 200 : (isInCar ? 60 : 25); // Самолет в 3 раза быстрее
       let mx = 0, mz = 0;
       
       if(keys['w'] || keys['arrowup']) mz -= 1;
@@ -372,8 +416,7 @@
       if(keys['d'] || keys['arrowright']) mx += 1;
       
       if(joyActive) {
-        mx = joyVec.x; 
-        mz = joyVec.y;
+        mx = joyVec.x; mz = joyVec.y;
         if(mz < -0.1) speed = Math.abs(speed); 
         else if(mz > 0.1) speed = -Math.abs(speed); 
         else speed = 0; 
@@ -384,29 +427,33 @@
         const nextX = player.position.x + Math.sin(player.rotation.y) * speed * delta;
         const nextZ = player.position.z + Math.cos(player.rotation.y) * speed * delta;
         
-        // Коллизия со зданиями
+        // ФИЗИКА РАЗРУШЕНИЯ
         let hit = false;
         buildings.forEach(b => {
           if (Math.abs(nextX - b.position.x) < (b.geometry.parameters.width/2 + 2) && 
               Math.abs(nextZ - b.position.z) < (b.geometry.parameters.depth/2 + 2)) {
             hit = true;
-            if (isInCar) {
-              currentCar.userData.health -= 10;
-              showToast("💥 Авария! Урон машине: " + currentCar.userData.health + "%");
+            if (isInCar || isInPlane) {
+              currentCar.userData.health -= 15;
+              showToast("💥 Авария! Прочность: " + currentCar.userData.health + "%");
+              // Тряска камеры
+              camera.position.x += (Math.random() - 0.5) * 2;
+              camera.position.y += (Math.random() - 0.5) * 2;
               if (currentCar.userData.health <= 0) {
-                showToast("🔥 Машина уничтожена!");
+                showToast("🔥 Транспорт уничтожен!");
                 scene.remove(currentCar);
                 cars = cars.filter(c => c !== currentCar);
-                isInCar = false; player.visible = true; currentCar = null;
+                isInCar = false; isInPlane = false; player.visible = true; currentCar = null;
               }
             }
           }
         });
 
         if (!hit) {
-          if(isInCar && currentCar) {
+          if((isInCar || isInPlane) && currentCar) {
             currentCar.rotation.y = player.rotation.y;
             currentCar.position.x = nextX; currentCar.position.z = nextZ;
+            if(isInPlane) currentCar.position.y += 50 * delta; // Взлет
             player.position.copy(currentCar.position);
           } else {
             player.position.x = nextX; player.position.z = nextZ;
@@ -420,7 +467,7 @@
         }
       }
 
-      if(!isInCar) {
+      if(!isInCar && !isInPlane) {
         velY -= 50 * delta;
         player.position.y += velY * delta;
         if(player.position.y <= 0) { player.position.y = 0; velY = 0; isGrounded = true; }
@@ -445,39 +492,4 @@
         if(b.userData.life <= 0) { scene.remove(b); bullets.splice(i, 1); }
       }
 
-      const camOff = new THREE.Vector3(0, isInCar ? 10 : 8, isInCar ? 20 : 18);
-      camOff.applyAxisAngle(new THREE.Vector3(0,1,0), player.rotation.y);
-      const targetPos = isInCar && currentCar ? currentCar.position : player.position;
-      camera.position.lerp(targetPos.clone().add(camOff), 0.1);
-      camera.lookAt(targetPos.x, targetPos.y + 3, targetPos.z);
-
-      renderer.render(scene, camera);
-    }
-
-    function startCourt() {
-      isInCourt = true;
-      showToast("🚔 Вас задержали!");
-      setTimeout(() => {
-        const choice = confirm("СУД: Признаете вину? (OK - Да, Отмена - Нет)");
-        money -= choice ? 2000 : 5000;
-        document.getElementById('money').textContent = money;
-        wantedLevel = 0;
-        document.getElementById('wanted-hud').style.display = 'none';
-        player.position.set(0, 0, 20);
-        if(isInCar) { isInCar = false; player.visible = true; currentCar = null; }
-        cops.forEach(c => scene.remove(c)); cops = [];
-        isInCourt = false;
-      }, 2000);
-    }
-
-    function showToast(msg) {
-      const t = document.createElement('div');
-      t.className = 'toast'; t.textContent = msg;
-      document.getElementById('toast-container').appendChild(t);
-      setTimeout(() => t.remove(), 3000);
-    }
-
-    document.getElementById('btn-new').onclick = startGame;
-  </script>
-</body>
-</html>
+      const camOff = new THREE.Vector3(0, isInPlane ? 40 :
