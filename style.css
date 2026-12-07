@@ -1,68 +1,45 @@
-* { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',Arial,sans-serif; user-select:none; }
+* { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',Arial,sans-serif; user-select:none; -webkit-user-select:none; }
 body { background:#000; overflow:hidden; color:#fff; }
 
 #canvas-container { position:absolute; top:0; left:0; width:100vw; height:100vh; z-index:1; }
 
 /* HUD - панель с деньгами */
-#hud { position:absolute; top:15px; left:15px; display:flex; flex-direction:column; gap:8px; z-index:10; pointer-events:none; }
+#hud { position:absolute; top:15px; left:15px; display:flex; flex-direction:column; gap:6px; z-index:10; pointer-events:none; }
 .hud-item { 
-  background: rgba(15, 15, 20, 0.8); 
-  backdrop-filter: blur(5px);
+  background: rgba(15, 15, 20, 0.7); 
+  backdrop-filter: blur(8px);
   padding: 8px 15px; 
   border-radius: 10px; 
-  font-size: 15px; 
+  font-size: 14px; 
   font-weight: bold; 
-  border-left: 4px solid #ffcc00;
+  border-left: 3px solid #ffcc00;
   box-shadow: 0 4px 10px rgba(0,0,0,0.5);
 }
 
 #hint { 
   position:absolute; bottom:15px; left:15px; 
-  background: rgba(15, 15, 20, 0.8); 
+  background: rgba(15, 15, 20, 0.7); 
+  backdrop-filter: blur(8px);
   padding: 8px 15px; 
   border-radius: 8px; 
   font-size: 12px; 
   color: #ccc; 
   pointer-events: none; 
   z-index: 10;
+  display: none; /* Скрываем на мобилках */
 }
-
-/* Меню взаимодействия */
-#interact-menu { 
-  position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); 
-  background: rgba(20,20,25,0.95); 
-  border: 2px solid #ffcc00; 
-  border-radius: 12px; 
-  padding: 20px; 
-  min-width: 300px; 
-  max-width: 450px; 
-  z-index: 100; 
-  box-shadow: 0 0 40px rgba(255,204,0,0.3);
-}
-#interact-menu.hidden { display:none; }
-#interact-title { font-size:20px; margin-bottom:15px; color:#ffcc00; border-bottom:1px solid #444; padding-bottom:10px; text-align: center; }
-.interact-option { 
-  padding: 12px; 
-  margin: 8px 0; 
-  background: #2a2a2a; 
-  border-radius: 8px; 
-  cursor: pointer; 
-  transition: 0.2s; 
-  border-left: 3px solid transparent; 
-  font-size: 14px;
-}
-.interact-option:hover { background: #3a3a3a; border-left-color: #ffcc00; transform: translateX(5px); }
+@media (min-width: 768px) { #hint { display: block; } }
 
 /* Главное меню */
 #main-menu { 
   position:absolute; inset:0; 
-  background: linear-gradient(135deg, #1a1a2e, #16213e); 
+  background: radial-gradient(circle at center, #1a1a2e, #0f0f15); 
   display:flex; flex-direction:column; align-items:center; justify-content:center; 
   gap:20px; z-index:200; text-align:center; padding: 20px;
 }
 #main-menu.hidden { display:none; }
 #main-menu h1 { 
-  font-size: clamp(40px, 10vw, 80px); 
+  font-size: clamp(36px, 8vw, 70px); 
   color: #ffcc00; 
   text-shadow: 4px 4px 0 #000, 0 0 40px rgba(255,204,0,0.6); 
   letter-spacing: 2px;
@@ -82,8 +59,23 @@ body { background:#000; overflow:hidden; color:#fff; }
 }
 #main-menu button:hover { background: #ffd633; transform: scale(1.05); box-shadow: 0 0 20px rgba(255,204,0,0.5); }
 
-/* Уведомления (тосты) */
-#toast-container { position:absolute; top:20px; right:20px; display:flex; flex-direction:column; gap:10px; z-index:300; }
+/* Меню взаимодействия */
+#interact-menu { 
+  position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); 
+  background: rgba(20,20,25,0.95); 
+  border: 2px solid #ffcc00; 
+  border-radius: 12px; 
+  padding: 20px; 
+  min-width: 300px; 
+  max-width: 90%; 
+  z-index: 100; 
+  box-shadow: 0 0 40px rgba(255,204,0,0.3);
+}
+#interact-menu.hidden { display:none; }
+#interact-title { font-size:20px; margin-bottom:15px; color:#ffcc00; border-bottom:1px solid #444; padding-bottom:10px; text-align: center; }
+
+/* Уведомления */
+#toast-container { position:absolute; top:20px; right:20px; display:flex; flex-direction:column; gap:10px; z-index:300; pointer-events:none; }
 .toast { 
   background: rgba(10, 10, 15, 0.95); 
   padding: 12px 20px; 
@@ -97,3 +89,63 @@ body { background:#000; overflow:hidden; color:#fff; }
 .toast.error { border-left-color: #f44336; }
 .toast.info { border-left-color: #2196f3; }
 @keyframes slideIn { from{transform:translateX(400px);opacity:0} to{transform:translateX(0);opacity:1} }
+
+/* Мобильное управление (Джойстик) */
+#mobile-controls { display: none; position: absolute; inset: 0; pointer-events: none; z-index: 50; }
+
+@media (hover: none) and (pointer: coarse) {
+  #mobile-controls { display: block; }
+}
+
+.joystick-container {
+  position: absolute;
+  bottom: 40px;
+  left: 40px;
+  width: 120px;
+  height: 120px;
+  pointer-events: auto;
+}
+
+.joystick-base {
+  width: 100%;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.1);
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(5px);
+}
+
+.joystick-stick {
+  width: 50px;
+  height: 50px;
+  background: rgba(255, 204, 0, 0.8);
+  border-radius: 50%;
+  position: absolute;
+  box-shadow: 0 0 15px rgba(255, 204, 0, 0.5);
+  transition: transform 0.05s;
+}
+
+.action-btn {
+  position: absolute;
+  bottom: 60px;
+  right: 40px;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: rgba(76, 175, 80, 0.8);
+  color: white;
+  font-size: 28px;
+  font-weight: bold;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 0 20px rgba(76, 175, 80, 0.4);
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(5px);
+}
+.action-btn:active { background: rgba(76, 175, 80, 1); transform: scale(0.95); }
