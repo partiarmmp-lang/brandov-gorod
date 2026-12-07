@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-  <title>БРЕНДОВ ГОРОД 3D</title>
+  <title>БРЕНДОВ ГОРОД 3D: Криминал</title>
   <link rel="stylesheet" href="style.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
@@ -13,14 +13,14 @@
     
     <div id="hud">
       <div class="hud-item">💵 <span id="money">10000</span> ₽</div>
-      <div class="hud-item">⭐ <span id="reputation">0</span></div>
+      <div class="hud-item" id="wanted-hud" style="display:none; border-left-color: red;">🚨 РОЗЫСК: <span id="stars">0</span></div>
       <div class="hud-item" id="weapon-hud">🔫 Пистолет</div>
       <div class="hud-item" id="location">📍 Улица</div>
     </div>
 
     <div id="main-menu">
       <h1>БРЕНДОВ ГОРОД 3D</h1>
-      <p class="subtitle">Полноценная 3D-песочница. Сохранения, машины, город!</p>
+      <p class="subtitle">Криминал, полиция, самолеты и суд</p>
       <button id="btn-new" style="touch-action: manipulation;">Новая игра</button>
       <button id="btn-load" style="touch-action: manipulation; background: #4caf50; color: white; margin-top: 10px;">Загрузить сохранение</button>
     </div>
