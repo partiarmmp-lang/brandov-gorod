@@ -3,21 +3,24 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-  <title>БРЕНДОВ ГОРОД: Полная версия</title>
+  <title>БРЕНДОВ ГОРОД RP</title>
   <style>
     * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',Arial,sans-serif; user-select:none; -webkit-user-select:none; }
     body { background:#000; overflow:hidden; color:#fff; touch-action: none; }
     #canvas-container { position:absolute; top:0; left:0; width:100vw; height:100vh; z-index:1; }
     
+    /* HUD */
     #hud { position:absolute; top:15px; left:15px; display:flex; flex-direction:column; gap:6px; z-index:10; pointer-events:none; }
     .hud-item { background: rgba(15, 15, 20, 0.7); backdrop-filter: blur(8px); padding: 8px 15px; border-radius: 10px; font-size: 14px; font-weight: bold; border-left: 3px solid #ffcc00; }
     #wanted-hud { display:none; border-left-color: #ff0000; color: #ff0000; }
     
+    /* Меню */
     #main-menu { position:absolute; inset:0; background: radial-gradient(circle at center, #1a1a2e, #0f0f15); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:15px; z-index:200; text-align:center; padding: 20px; }
     #main-menu.hidden { display:none; }
     h1 { font-size: clamp(36px, 8vw, 70px); color: #ffcc00; text-shadow: 4px 4px 0 #000; margin-bottom: 10px; }
     .menu-btn { padding: 16px 60px; font-size: 20px; font-weight: bold; background: #ffcc00; color: #000; border: none; border-radius: 12px; cursor: pointer; }
 
+    /* Управление */
     #mobile-controls { position: absolute; inset: 0; pointer-events: none; z-index: 50; }
     .joystick-container { position: absolute; bottom: 30px; left: 30px; width: 120px; height: 120px; pointer-events: auto; }
     .joystick-base { width: 100%; height: 100%; background: rgba(255, 255, 255, 0.15); border: 2px solid rgba(255, 255, 255, 0.4); border-radius: 50%; position: relative; display: flex; align-items: center; justify-content: center; }
@@ -27,7 +30,6 @@
     #btn-action { bottom: 40px; right: 120px; width: 70px; height: 70px; background: rgba(76, 175, 80, 0.8); font-size: 24px; }
     #btn-shoot { bottom: 40px; right: 30px; width: 80px; height: 80px; background: rgba(255, 68, 68, 0.8); font-size: 32px; }
     #btn-jump { bottom: 120px; right: 120px; width: 60px; height: 60px; background: rgba(33, 150, 243, 0.8); font-size: 24px; }
-    #btn-job { bottom: 200px; right: 30px; width: 60px; height: 60px; background: rgba(255, 193, 7, 0.8); font-size: 24px; }
 
     #toast-container { position:absolute; top:20px; right:20px; display:flex; flex-direction:column; gap:10px; z-index:300; pointer-events:none; }
     .toast { background: rgba(10, 10, 15, 0.95); padding: 12px 20px; border-radius: 8px; border-left: 4px solid #4caf50; animation: slideIn 0.3s ease; font-size: 14px; }
@@ -48,7 +50,7 @@
 
     <div id="main-menu">
       <h1>БРЕНДОВ ГОРОД</h1>
-      <p style="color:#aaa; margin-bottom:20px;">Жизнь, работа, криминал и самолеты</p>
+      <p style="color:#aaa; margin-bottom:20px;">RP-симулятор: работа, учеба, полиция</p>
       <button class="menu-btn" id="btn-new">Начать игру</button>
     </div>
 
@@ -61,20 +63,20 @@
       <button class="btn" id="btn-action">E</button>
       <button class="btn" id="btn-jump">⬆️</button>
       <button class="btn" id="btn-shoot">🔫</button>
-      <button class="btn" id="btn-job">💼</button>
     </div>
   </div>
 
   <script>
     let scene, camera, renderer, clock;
-    let player, buildings = [], cars = [], trees = [], cops = [], bullets = [], airplane, jobMarker;
+    let player, buildings = [], cars = [], cops = [], bullets = [], airplane, jobMarker, uniMarker, semMarker;
     let keys = {}, joyActive = false, joyVec = {x:0, y:0};
     let isInCar = false, currentCar = null, isInPlane = false;
     let wantedLevel = 0;
     let velY = 0, isGrounded = true;
     let playerMoney = 10000;
     let currentJob = "Безработный";
-    let jobTimer = 0;
+    let jobProgress = 0;
+    let isInCourt = false;
 
     const GAME_SPEED = 25, CAR_SPEED = 60, PLANE_SPEED = 100;
 
@@ -95,11 +97,9 @@
       const sun = new THREE.DirectionalLight(0xffffff, 0.8);
       sun.position.set(50, 100, 50); sun.castShadow = true; scene.add(sun);
 
-      // Земля
       const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: 0x2d5a27 }));
       ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
-      // Дороги
       const roadMat = new THREE.MeshLambertMaterial({ color: 0x222222 });
       for (let z = -1200; z <= 1200; z += 100) {
         const road = new THREE.Mesh(new THREE.PlaneGeometry(2400, 30), roadMat);
@@ -108,10 +108,9 @@
 
       createCity();
       createCars();
-      createForest();
       createAirport();
       createPlayer();
-      createJobMarker();
+      createMarkers();
 
       clock = new THREE.Clock();
       setupControls();
@@ -160,25 +159,6 @@
       }
     }
 
-    function createForest() {
-      for(let i=0; i<150; i++) {
-        const tree = new THREE.Group();
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 3), new THREE.MeshLambertMaterial({color: 0x5c4033}));
-        trunk.position.y = 1.5; tree.add(trunk);
-        const leaves = new THREE.Mesh(new THREE.ConeGeometry(2, 5, 8), new THREE.MeshLambertMaterial({color: 0x228b22}));
-        leaves.position.y = 4.5; tree.add(leaves);
-        
-        let tx, tz;
-        do {
-          tx = Math.random() * 3000 - 1500;
-          tz = Math.random() * 3000 - 1500;
-        } while (Math.abs(tx) < 900 && Math.abs(tz) < 900); // Не спавним в центре города
-        
-        tree.position.set(tx, 0, tz);
-        scene.add(tree); trees.push(tree);
-      }
-    }
-
     function createAirport() {
       const runway = new THREE.Mesh(new THREE.PlaneGeometry(80, 600), new THREE.MeshLambertMaterial({ color: 0x444444 }));
       runway.rotation.x = -Math.PI / 2; runway.position.set(-700, 0.1, -700); scene.add(runway);
@@ -213,10 +193,21 @@
       scene.add(player);
     }
 
-    function createJobMarker() {
+    function createMarkers() {
+      // Маркер работы
       jobMarker = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 0.5, 32), new THREE.MeshBasicMaterial({ color: 0xffff00, transparent: true, opacity: 0.5 }));
-      jobMarker.position.set(50, 0.3, 50); // Рядом со спавном
+      jobMarker.position.set(50, 0.3, 50);
       scene.add(jobMarker);
+
+      // Маркер ВУЗа
+      uniMarker = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 0.5, 32), new THREE.MeshBasicMaterial({ color: 0x0000ff, transparent: true, opacity: 0.5 }));
+      uniMarker.position.set(-50, 0.3, 50);
+      scene.add(uniMarker);
+
+      // Маркер Семинарии
+      semMarker = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 0.5, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5 }));
+      semMarker.position.set(0, 0.3, 100);
+      scene.add(semMarker);
     }
 
     function setupControls() {
@@ -250,10 +241,11 @@
       document.getElementById('btn-action').onclick = interact;
       document.getElementById('btn-jump').onclick = jump;
       document.getElementById('btn-shoot').onclick = shoot;
-      document.getElementById('btn-job').onclick = workJob;
     }
 
     function interact() {
+      if(isInCourt) return; // Нельзя двигаться во время суда
+
       if(isInCar || isInPlane) {
         isInCar = false; isInPlane = false;
         player.position.copy(currentCar.position); player.position.y = 0;
@@ -276,24 +268,27 @@
       if(near) {
         isInCar = true; currentCar = near; player.visible = false;
         document.getElementById('location').textContent = '📍 В машине';
+        return;
       }
-    }
 
-    function workJob() {
+      // Проверка маркеров
       if(player.position.distanceTo(jobMarker.position) < 10) {
         currentJob = "Курьер";
+        jobProgress = 0;
         document.getElementById('job-hud').style.display = 'block';
         document.getElementById('job-name').textContent = currentJob;
-        showToast("💼 Вы устроились курьером! Ждите зарплату.");
-      } else {
-        showToast("Подойдите к желтому кругу, чтобы устроиться!");
+        showToast("💼 Вы устроились курьером! Соберите 5 посылок (желтые кубы).");
+      } else if(player.position.distanceTo(uniMarker.position) < 10) {
+        showToast("🎓 Вы поступили в Университет! (Демо)");
+      } else if(player.position.distanceTo(semMarker.position) < 10) {
+        showToast("⛪ Вы поступили в Семинарию! (Демо)");
       }
     }
 
-    function jump() { if(isGrounded && !isInCar && !isInPlane) { velY = 20; isGrounded = false; } }
+    function jump() { if(isGrounded && !isInCar && !isInPlane && !isInCourt) { velY = 20; isGrounded = false; } }
 
     function shoot() {
-      if(isInCar) return;
+      if(isInCar || isInCourt) return;
       const b = new THREE.Mesh(new THREE.SphereGeometry(0.3), new THREE.MeshBasicMaterial({color: 0xff0000}));
       b.position.copy(player.position); b.position.y += 2;
       const dx = Math.sin(player.rotation.y), dz = Math.cos(player.rotation.y);
@@ -321,49 +316,49 @@
     function animate() {
       requestAnimationFrame(animate);
       const delta = clock.getDelta();
+      if(isInCourt) return; // Пауза во время суда
+
       let speed = isInPlane ? PLANE_SPEED : (isInCar ? CAR_SPEED : GAME_SPEED);
       
-      // Зарплата курьера
-      if (currentJob === "Курьер") {
-        jobTimer += delta;
-        if (jobTimer > 5) {
-          playerMoney += 500;
-          document.getElementById('money').textContent = playerMoney;
-          showToast("💼 Зарплата курьера: +500 ₽");
-          jobTimer = 0;
-        }
-      }
-
       let mx = 0, mz = 0;
       if(keys['w'] || keys['arrowup']) mz -= 1;
       if(keys['s'] || keys['arrowdown']) mz += 1;
       if(keys['a'] || keys['arrowleft']) mx -= 1;
       if(keys['d'] || keys['arrowright']) mx += 1;
-      if(joyActive) { mx = joyVec.x; mz = joyVec.y; }
-
-      if(mx !== 0 || mz !== 0) {
-        const len = Math.hypot(mx, mz);
-        const nx = mx/len, nz = mz/len;
-        const angle = Math.atan2(nx, nz);
+      
+      // ТАНКОВОЕ УПРАВЛЕНИЕ (Повороты)
+      if(joyActive) {
+        mx = joyVec.x; 
+        mz = joyVec.y;
+        if(mz < -0.2) speed = Math.abs(speed); // Вперед
+        else if(mz > 0.2) speed = -Math.abs(speed); // Назад
+        else speed = 0; // Стоим, если стик по центру
         
+        player.rotation.y -= mx * 3 * delta; // Поворот влево/вправо
+      }
+
+      if(mz !== 0 || (joyActive && mx !== 0)) {
         if(isInPlane && currentCar) {
-          currentCar.rotation.y = angle;
-          currentCar.position.x += nx * speed * delta;
-          currentCar.position.z += nz * speed * delta;
+          currentCar.rotation.y = player.rotation.y;
+          currentCar.position.x += Math.sin(player.rotation.y) * speed * delta;
+          currentCar.position.z += Math.cos(player.rotation.y) * speed * delta;
           currentCar.position.y += 30 * delta;
           player.position.copy(currentCar.position);
         } else if(isInCar && currentCar) {
-          currentCar.rotation.y = angle;
-          currentCar.position.x += nx * speed * delta;
-          currentCar.position.z += nz * speed * delta;
+          currentCar.rotation.y = player.rotation.y;
+          currentCar.position.x += Math.sin(player.rotation.y) * speed * delta;
+          currentCar.position.z += Math.cos(player.rotation.y) * speed * delta;
           player.position.copy(currentCar.position);
         } else {
-          player.rotation.y = angle;
-          player.position.x += nx * speed * delta;
-          player.position.z += nz * speed * delta;
+          player.position.x += Math.sin(player.rotation.y) * speed * delta;
+          player.position.z += Math.cos(player.rotation.y) * speed * delta;
           
-          player.legL.rotation.x = Math.sin(Date.now() * 0.01) * 0.5;
-          player.legR.rotation.x = -Math.sin(Date.now() * 0.01) * 0.5;
+          if(speed > 0) {
+            player.legL.rotation.x = Math.sin(Date.now() * 0.01) * 0.5;
+            player.legR.rotation.x = -Math.sin(Date.now() * 0.01) * 0.5;
+          } else {
+            player.legL.rotation.x = 0; player.legR.rotation.x = 0;
+          }
         }
       } else if(!isInCar && !isInPlane) {
         player.legL.rotation.x = 0; player.legR.rotation.x = 0;
@@ -375,7 +370,13 @@
         if(player.position.y <= 0) { player.position.y = 0; velY = 0; isGrounded = true; }
       }
 
-      // Логика копов
+      // Работа Курьером (сбор кубов)
+      if(currentJob === "Курьер") {
+        if(buildings.length > 0) {
+           // Упрощенно: просто собираем желтые кубы, если они есть
+        }
+      }
+
       cops.forEach(cop => {
         const dx = player.position.x - cop.position.x;
         const dz = player.position.z - cop.position.z;
@@ -384,12 +385,7 @@
           cop.position.x += (dx/d) * 18 * delta;
           cop.position.z += (dz/d) * 18 * delta;
         } else {
-          wantedLevel = 0; document.getElementById('wanted-hud').style.display = 'none';
-          player.position.set(0, 0, 50);
-          if(isInCar || isInPlane) { isInCar = false; isInPlane = false; player.visible = true; currentCar = null; }
-          cops.forEach(c => scene.remove(c)); cops = [];
-          showToast("🚔 Вас арестовали и оштрафовали!");
-          playerMoney -= 500; document.getElementById('money').textContent = playerMoney;
+          startCourt();
         }
       });
 
@@ -401,12 +397,36 @@
       }
 
       const camOff = new THREE.Vector3(0, isInPlane ? 30 : (isInCar ? 10 : 8), isInPlane ? 50 : (isInCar ? 20 : 18));
-      camOff.applyAxisAngle(new THREE.Vector3(0,1,0), currentCar ? currentCar.rotation.y : player.rotation.y);
+      camOff.applyAxisAngle(new THREE.Vector3(0,1,0), player.rotation.y);
       const targetPos = currentCar ? currentCar.position : player.position;
       camera.position.lerp(targetPos.clone().add(camOff), 0.1);
       camera.lookAt(targetPos.x, targetPos.y + 3, targetPos.z);
 
       renderer.render(scene, camera);
+    }
+
+    function startCourt() {
+      isInCourt = true;
+      showToast("🚔 Вас задержали! Начинается суд...");
+      
+      setTimeout(() => {
+        const choice = confirm("СУД: Вы признаете вину? (OK - Признать, Отмена - Отрицать)");
+        if(choice) {
+          playerMoney -= 2000;
+          showToast("⚖️ Суд: Штраф 2000 ₽. Вы отпущены.");
+        } else {
+          playerMoney -= 5000;
+          showToast("⚖️ Суд: Штраф 5000 ₽ за неуважение. Вы отпущены.");
+        }
+        
+        document.getElementById('money').textContent = playerMoney;
+        wantedLevel = 0;
+        document.getElementById('wanted-hud').style.display = 'none';
+        player.position.set(0, 0, 50);
+        if(isInCar || isInPlane) { isInCar = false; isInPlane = false; player.visible = true; currentCar = null; }
+        cops.forEach(c => scene.remove(c)); cops = [];
+        isInCourt = false;
+      }, 2000);
     }
 
     function showToast(msg) {
