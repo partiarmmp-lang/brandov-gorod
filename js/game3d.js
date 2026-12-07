@@ -1,7 +1,13 @@
 let scene, camera, renderer, clock;
-let player, buildings = [], cars = [], bullets = [], shops = [];
+let player, buildings = [], cars = [], bullets = [];
 let keys = {}, isPlaying = false;
 let joystickVector = { x: 0, y: 0 }, joystickActive = false;
+
+// Переменные для прыжка
+let velocityY = 0;
+let isGrounded = true;
+const gravity = -50;
+const jumpForce = 20;
 
 const Game3D = {
   init() {
@@ -15,14 +21,13 @@ const Game3D = {
     renderer.shadowMap.enabled = true;
     document.getElementById('canvas-container').appendChild(renderer.domElement);
 
-    const ambient = new THREE.AmbientLight(0xffffff, 0.7);
+    const ambient = new THREE.AmbientLight(0xffffff, 0.6);
     scene.add(ambient);
     const sun = new THREE.DirectionalLight(0xffffff, 0.8);
     sun.position.set(50, 100, 50);
     sun.castShadow = true;
     scene.add(sun);
 
-    // Земля
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), new THREE.MeshLambertMaterial({ color: 0x2d5a27 }));
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
@@ -54,17 +59,16 @@ const Game3D = {
 
   createCity() {
     const colors = [0x8b6f47, 0x4a7c59, 0x3d5a80, 0x7c4a4a, 0x5c2d91];
-    // Генерируем много зданий
     for (let x = -800; x <= 800; x += 100) {
       for (let z = -800; z <= 800; z += 100) {
         if (x % 100 === 0 || z % 100 === 0) continue;
-        if (Math.random() > 0.2) {
+        // Делаем здания почти везде, чтобы они точно попали в кадр
+        if (Math.random() > 0.1) {
           const w = 20 + Math.random() * 20, h = 30 + Math.random() * 80, d = 20 + Math.random() * 20;
           const mat = new THREE.MeshLambertMaterial({ color: colors[Math.floor(Math.random() * colors.length)] });
           const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
           b.position.set(x + 40, h / 2, z + 40);
           b.castShadow = true; b.receiveShadow = true;
-          b.userData = { isBuilding: true, health: 100 };
           scene.add(b);
           buildings.push(b);
         }
@@ -78,7 +82,9 @@ const Game3D = {
     body.position.y = 1.5; body.castShadow = true; player.add(body);
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 16), new THREE.MeshLambertMaterial({ color: 0xf5cba7 }));
     head.position.y = 2.7; head.castShadow = true; player.add(head);
-    player.position.set(0, 0, 20);
+    
+    // Ставим игрока прямо перед зданиями
+    player.position.set(10, 0, 80);
     scene.add(player);
   },
 
@@ -99,13 +105,15 @@ const Game3D = {
   },
 
   initControls() {
-    document.addEventListener('keydown', (e) => keys[e.key.toLowerCase()] = true);
+    document.addEventListener('keydown', (e) => {
+      keys[e.key.toLowerCase()] = true;
+      if (e.key === ' ') this.jump(); // Пробел для прыжка
+    });
     document.addEventListener('keyup', (e) => keys[e.key.toLowerCase()] = false);
 
     const stick = document.getElementById('joystick-stick');
     const base = document.querySelector('.joystick-base');
     
-    // Джойстик (исправлен для тач-экранов)
     if(base && stick) {
       const handleMove = (e) => {
         if(!joystickActive) return;
@@ -117,40 +125,34 @@ const Game3D = {
         const dist = Math.hypot(dx, dy);
         if (dist > 45) { dx = (dx / dist) * 45; dy = (dy / dist) * 45; }
         stick.style.transform = `translate(${dx}px, ${dy}px)`;
-        joystickVector.x = dx / 45;
-        joystickVector.y = dy / 45;
+        
+        // ИСПРАВЛЕНИЕ: Инвертируем Y, чтобы верх был вперед, а низ - назад
+        joystickVector.x = dx / 45; 
+        joystickVector.y = -dy / 45; 
       };
 
       base.addEventListener('touchstart', (e) => { joystickActive = true; handleMove(e); }, {passive: false});
       base.addEventListener('touchmove', handleMove, {passive: false});
-      base.addEventListener('touchend', (e) => { 
+      base.addEventListener('touchend', () => { 
         joystickActive = false; 
         stick.style.transform = `translate(0px, 0px)`; 
         joystickVector = { x: 0, y: 0 }; 
       });
     }
 
-    // Кнопка стрельбы (исправлена для мобилок)
-    const shootBtn = document.getElementById('btn-shoot');
-    if(shootBtn) {
-      shootBtn.addEventListener('touchstart', (e) => { e.preventDefault(); this.shoot(); }, {passive: false});
-      shootBtn.addEventListener('click', (e) => { e.preventDefault(); this.shoot(); });
+    // Кнопка прыжка (E)
+    const actionBtn = document.getElementById('btn-action');
+    if(actionBtn) {
+      actionBtn.addEventListener('touchstart', (e) => { e.preventDefault(); this.jump(); });
+      actionBtn.addEventListener('click', (e) => { e.preventDefault(); this.jump(); });
     }
   },
 
-  shoot() {
-    if (!isPlaying) return;
-    const bullet = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff0000 }));
-    bullet.position.copy(player.position);
-    bullet.position.y += 2;
-    bullet.position.x += Math.sin(player.rotation.y) * 1.5;
-    bullet.position.z += Math.cos(player.rotation.y) * 1.5;
-    
-    const velocity = new THREE.Vector3(Math.sin(player.rotation.y), 0, Math.cos(player.rotation.y)).multiplyScalar(60);
-    bullet.userData = { velocity: velocity, life: 100 };
-    
-    scene.add(bullet);
-    bullets.push(bullet);
+  jump() {
+    if (isGrounded) {
+      velocityY = jumpForce;
+      isGrounded = false;
+    }
   },
 
   animate() {
@@ -168,16 +170,30 @@ const Game3D = {
 
     if (joystickActive) {
       moveX = joystickVector.x;
-      moveZ = joystickVector.y;
+      moveZ = -joystickVector.y; // Инвертируем Z для 3D пространства
     }
 
     if (moveX !== 0 || moveZ !== 0) {
       const length = Math.sqrt(moveX * moveX + moveZ * moveZ);
       const normX = moveX / length;
       const normZ = moveZ / length;
+      
+      // Поворачиваем игрока в сторону движения
       player.rotation.y = Math.atan2(normX, normZ);
+      
+      // Двигаем игрока
       player.position.x += normX * speed * delta;
       player.position.z += normZ * speed * delta;
+    }
+
+    // Физика прыжка
+    velocityY += gravity * delta;
+    player.position.y += velocityY * delta;
+
+    if (player.position.y <= 0) {
+      player.position.y = 0;
+      velocityY = 0;
+      isGrounded = true;
     }
 
     // Машины ездят
@@ -187,27 +203,8 @@ const Game3D = {
       if (car.position.x < -800) car.position.x = 800;
     });
 
-    // Пули
-    for (let i = bullets.length - 1; i >= 0; i--) {
-      const b = bullets[i];
-      b.position.add(b.userData.velocity.clone().multiplyScalar(delta));
-      b.userData.life -= delta * 60;
-      
-      buildings.forEach(bld => {
-        if (bld.position.distanceTo(b.position) < 15) {
-          scene.remove(b);
-          bullets = bullets.filter(x => x !== b);
-        }
-      });
-
-      if (b.userData.life <= 0) {
-        scene.remove(b);
-        bullets = bullets.filter(x => x !== b);
-      }
-    }
-
     // Камера
-    const camOffset = new THREE.Vector3(0, 12, 20);
+    const camOffset = new THREE.Vector3(0, 10, 20);
     camOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), player.rotation.y);
     camera.position.lerp(player.position.clone().add(camOffset), 0.1);
     camera.lookAt(player.position.x, player.position.y + 2, player.position.z);
@@ -218,6 +215,5 @@ const Game3D = {
 
 window.addEventListener('DOMContentLoaded', () => {
   const btn = document.getElementById('btn-new');
-  if (btn) btn.addEventListener('click', () => Game3D.init());
-  if (btn) btn.addEventListener('touchstart', (e) => { e.preventDefault(); Game3D.init(); });
+  if (btn) btn.addEventListener('click', (e) => { e.preventDefault(); Game3D.init(); });
 });
