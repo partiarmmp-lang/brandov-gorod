@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="style.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
-<body>
+<body style="touch-action: none;">
   <div id="game">
     <div id="canvas-container"></div>
     <div id="hud">
@@ -19,18 +19,18 @@
     <div id="main-menu">
       <h1>БРЕНДОВ ГОРОД 3D</h1>
       <p class="subtitle">Стреляй, покупай, разрушай!</p>
-      <button id="btn-new">Новая игра</button>
+      <button id="btn-new" style="touch-action: manipulation;">Новая игра</button>
     </div>
     <div id="toast-container"></div>
     
     <div id="mobile-controls">
-      <div class="joystick-container">
+      <div class="joystick-container" id="joystick-zone">
         <div class="joystick-base">
           <div class="joystick-stick" id="joystick-stick"></div>
         </div>
       </div>
-      <button class="action-btn" id="btn-action">E</button>
-      <button class="shoot-btn" id="btn-shoot">🔫</button>
+      <button class="action-btn" id="btn-action" style="touch-action: manipulation;">E</button>
+      <button class="shoot-btn" id="btn-shoot" style="touch-action: manipulation;">🔫</button>
     </div>
   </div>
   <script src="js/audio.js"></script>
