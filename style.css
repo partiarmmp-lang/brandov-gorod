@@ -1,31 +1,38 @@
 * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',Arial,sans-serif; user-select:none; -webkit-user-select:none; }
 body { background:#000; overflow:hidden; color:#fff; touch-action: none; }
 #canvas-container { position:absolute; top:0; left:0; width:100vw; height:100vh; z-index:1; }
+
+/* Панель с деньгами и розыском */
 #hud { position:absolute; top:15px; left:15px; display:flex; flex-direction:column; gap:6px; z-index:10; pointer-events:none; }
 .hud-item { background: rgba(15, 15, 20, 0.7); backdrop-filter: blur(8px); padding: 8px 15px; border-radius: 10px; font-size: 14px; font-weight: bold; border-left: 3px solid #ffcc00; box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
 
+/* Главное меню */
 #main-menu { position:absolute; inset:0; background: radial-gradient(circle at center, #1a1a2e, #0f0f15); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px; z-index:200; text-align:center; padding: 20px; }
 #main-menu.hidden { display:none; }
 #main-menu h1 { font-size: clamp(36px, 8vw, 70px); color: #ffcc00; text-shadow: 4px 4px 0 #000, 0 0 40px rgba(255,204,0,0.6); }
 .subtitle { color: #aaa; font-size: 16px; max-width: 500px; margin-bottom: 20px; }
 #main-menu button { padding: 16px 60px; font-size: 20px; font-weight: bold; background: #ffcc00; color: #000; border: none; border-radius: 12px; cursor: pointer; transition: 0.2s; }
+#main-menu button:hover { transform: scale(1.05); }
 
+/* Всплывающее меню (например, для самолета) */
 #interact-menu { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background: rgba(20,20,25,0.95); border: 2px solid #ffcc00; border-radius: 12px; padding: 20px; z-index: 100; min-width: 250px; box-shadow: 0 0 40px rgba(255,204,0,0.3); text-align: center; }
 #interact-menu.hidden { display:none; }
 #interact-title { font-size:20px; margin-bottom:15px; color:#ffcc00; border-bottom:1px solid #444; padding-bottom:10px; }
 .interact-option { padding: 12px; margin: 8px 0; background: #2a2a2a; border-radius: 8px; cursor: pointer; border-left: 3px solid transparent; }
 .interact-option:hover { background: #3a3a3a; border-left-color: #ffcc00; }
 
+/* Уведомления */
 #toast-container { position:absolute; top:20px; right:20px; display:flex; flex-direction:column; gap:10px; z-index:300; pointer-events:none; }
 .toast { background: rgba(10, 10, 15, 0.95); padding: 12px 20px; border-radius: 8px; border-left: 4px solid #4caf50; animation: slideIn 0.3s ease; font-size: 14px; }
 @keyframes slideIn { from{transform:translateX(400px);opacity:0} to{transform:translateX(0);opacity:1} }
 
+/* Мобильное управление */
 #mobile-controls { position: absolute; inset: 0; pointer-events: none; z-index: 50; display: block; }
 .joystick-container { position: absolute; bottom: 30px; left: 30px; width: 140px; height: 140px; pointer-events: auto; touch-action: none; }
 .joystick-base { width: 100%; height: 100%; background: rgba(255, 255, 255, 0.15); border: 2px solid rgba(255, 255, 255, 0.4); border-radius: 50%; position: relative; display: flex; align-items: center; justify-content: center; }
-.joystick-stick { width: 60px; height: 60px; background: rgba(255, 204, 0, 0.9); border-radius: 50%; position: absolute; pointer-events: none; }
+.joystick-stick { width: 60px; height: 60px; background: rgba(255, 204, 0, 0.9); border-radius: 50%; position: absolute; pointer-events: none; box-shadow: 0 0 15px rgba(255,204,0,0.5); }
 
-.action-btn { position: absolute; bottom: 40px; right: 120px; width: 70px; height: 70px; border-radius: 50%; background: rgba(76, 175, 80, 0.8); color: white; font-size: 24px; font-weight: bold; border: 3px solid rgba(255, 255, 255, 0.5); pointer-events: auto; display: flex; align-items: center; justify-content: center; }
-.jump-btn { position: absolute; bottom: 120px; right: 120px; width: 60px; height: 60px; border-radius: 50%; background: rgba(33, 150, 243, 0.8); color: white; font-size: 24px; border: 3px solid rgba(255, 255, 255, 0.5); pointer-events: auto; display: flex; align-items: center; justify-content: center; }
-.shoot-btn { position: absolute; bottom: 40px; right: 30px; width: 80px; height: 80px; border-radius: 50%; background: rgba(255, 68, 68, 0.8); color: white; font-size: 32px; border: 3px solid rgba(255, 255, 255, 0.5); pointer-events: auto; display: flex; align-items: center; justify-content: center; }
-.switch-btn { position: absolute; bottom: 140px; right: 30px; width: 60px; height: 60px; border-radius: 50%; background: rgba(255, 152, 0, 0.8); color: white; font-size: 24px; border: 3px solid rgba(255, 255, 255, 0.5); pointer-events: auto; display: flex; align-items: center; justify-content: center; }
+.action-btn { position: absolute; bottom: 40px; right: 120px; width: 70px; height: 70px; border-radius: 50%; background: rgba(76, 175, 80, 0.8); color: white; font-size: 24px; font-weight: bold; border: 3px solid rgba(255, 255, 255, 0.5); pointer-events: auto; display: flex; align-items: center; justify-content: center; touch-action: manipulation; }
+.jump-btn { position: absolute; bottom: 120px; right: 120px; width: 60px; height: 60px; border-radius: 50%; background: rgba(33, 150, 243, 0.8); color: white; font-size: 24px; border: 3px solid rgba(255, 255, 255, 0.5); pointer-events: auto; display: flex; align-items: center; justify-content: center; touch-action: manipulation; }
+.shoot-btn { position: absolute; bottom: 40px; right: 30px; width: 80px; height: 80px; border-radius: 50%; background: rgba(255, 68, 68, 0.8); color: white; font-size: 32px; border: 3px solid rgba(255, 255, 255, 0.5); pointer-events: auto; display: flex; align-items: center; justify-content: center; touch-action: manipulation; }
+.switch-btn { position: absolute; bottom: 140px; right: 30px; width: 60px; height: 60px; border-radius: 50%; background: rgba(255, 152, 0, 0.8); color: white; font-size: 24px; border: 3px solid rgba(255, 255, 255, 0.5); pointer-events: auto; display: flex; align-items: center; justify-content: center; touch-action: manipulation; }
