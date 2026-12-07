@@ -2,26 +2,30 @@ let scene, camera, renderer, clock;
 let player, buildings = [], cars = [], bullets = [];
 let keys = {}, isPlaying = false;
 let joystickVector = { x: 0, y: 0 }, joystickActive = false;
+let velocityY = 0, isGrounded = true;
+const gravity = -50, jumpForce = 20;
 
-// Переменные для прыжка
-let velocityY = 0;
-let isGrounded = true;
-const gravity = -50;
-const jumpForce = 20;
+// Оружие
+let currentWeapon = 0;
+const weapons = [
+  { name: 'Пистолет', color: 0xff0000, speed: 60, size: 0.3, cooldown: 300, lastShot: 0 },
+  { name: 'Автомат', color: 0xffff00, speed: 80, size: 0.2, cooldown: 100, lastShot: 0 },
+  { name: 'Граната', color: 0x00ff00, speed: 30, size: 0.5, cooldown: 1000, lastShot: 0 }
+];
 
 const Game3D = {
   init() {
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x87CEEB);
-    scene.fog = new THREE.Fog(0x87CEEB, 50, 300);
+    scene.fog = new THREE.Fog(0x87CEEB, 50, 400);
 
-    camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
     renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = true;
     document.getElementById('canvas-container').appendChild(renderer.domElement);
 
-    const ambient = new THREE.AmbientLight(0xffffff, 0.6);
+    const ambient = new THREE.AmbientLight(0xffffff, 0.7);
     scene.add(ambient);
     const sun = new THREE.DirectionalLight(0xffffff, 0.8);
     sun.position.set(50, 100, 50);
@@ -59,16 +63,17 @@ const Game3D = {
 
   createCity() {
     const colors = [0x8b6f47, 0x4a7c59, 0x3d5a80, 0x7c4a4a, 0x5c2d91];
+    // Генерируем густой город
     for (let x = -800; x <= 800; x += 100) {
       for (let z = -800; z <= 800; z += 100) {
         if (x % 100 === 0 || z % 100 === 0) continue;
-        // Делаем здания почти везде, чтобы они точно попали в кадр
-        if (Math.random() > 0.1) {
-          const w = 20 + Math.random() * 20, h = 30 + Math.random() * 80, d = 20 + Math.random() * 20;
+        if (Math.random() > 0.1) { // 90% шанс, что тут будет здание
+          const w = 25 + Math.random() * 20, h = 40 + Math.random() * 80, d = 25 + Math.random() * 20;
           const mat = new THREE.MeshLambertMaterial({ color: colors[Math.floor(Math.random() * colors.length)] });
           const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
           b.position.set(x + 40, h / 2, z + 40);
           b.castShadow = true; b.receiveShadow = true;
+          b.userData = { isBuilding: true, health: 100 };
           scene.add(b);
           buildings.push(b);
         }
@@ -83,8 +88,9 @@ const Game3D = {
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 16), new THREE.MeshLambertMaterial({ color: 0xf5cba7 }));
     head.position.y = 2.7; head.castShadow = true; player.add(head);
     
-    // Ставим игрока прямо перед зданиями
+    // Ставим игрока так, чтобы он смотрел прямо на дома
     player.position.set(10, 0, 80);
+    player.rotation.y = Math.PI; // Смотрит вперед (в город)
     scene.add(player);
   },
 
@@ -107,7 +113,8 @@ const Game3D = {
   initControls() {
     document.addEventListener('keydown', (e) => {
       keys[e.key.toLowerCase()] = true;
-      if (e.key === ' ') this.jump(); // Пробел для прыжка
+      if (e.key === ' ') this.jump();
+      if (e.key === 'q') this.switchWeapon();
     });
     document.addEventListener('keyup', (e) => keys[e.key.toLowerCase()] = false);
 
@@ -126,9 +133,9 @@ const Game3D = {
         if (dist > 45) { dx = (dx / dist) * 45; dy = (dy / dist) * 45; }
         stick.style.transform = `translate(${dx}px, ${dy}px)`;
         
-        // ИСПРАВЛЕНИЕ: Инвертируем Y, чтобы верх был вперед, а низ - назад
+        // ИСПРАВЛЕНИЕ: X вправо, Y вверх (вперед)
         joystickVector.x = dx / 45; 
-        joystickVector.y = -dy / 45; 
+        joystickVector.y = dy / 45; 
       };
 
       base.addEventListener('touchstart', (e) => { joystickActive = true; handleMove(e); }, {passive: false});
@@ -140,12 +147,22 @@ const Game3D = {
       });
     }
 
-    // Кнопка прыжка (E)
-    const actionBtn = document.getElementById('btn-action');
-    if(actionBtn) {
-      actionBtn.addEventListener('touchstart', (e) => { e.preventDefault(); this.jump(); });
-      actionBtn.addEventListener('click', (e) => { e.preventDefault(); this.jump(); });
-    }
+    const bindBtn = (id, action) => {
+      const btn = document.getElementById(id);
+      if(btn) {
+        btn.addEventListener('touchstart', (e) => { e.preventDefault(); action(); }, {passive: false});
+        btn.addEventListener('click', (e) => { e.preventDefault(); action(); });
+      }
+    };
+
+    bindBtn('btn-action', () => this.jump());
+    bindBtn('btn-shoot', () => this.shoot());
+    bindBtn('btn-switch', () => this.switchWeapon());
+  },
+
+  switchWeapon() {
+    currentWeapon = (currentWeapon + 1) % weapons.length;
+    document.getElementById('weapon-hud').textContent = '🔫 ' + weapons[currentWeapon].name;
   },
 
   jump() {
@@ -153,6 +170,30 @@ const Game3D = {
       velocityY = jumpForce;
       isGrounded = false;
     }
+  },
+
+  shoot() {
+    if (!isPlaying) return;
+    const w = weapons[currentWeapon];
+    const now = Date.now();
+    if (now - w.lastShot < w.cooldown) return;
+    w.lastShot = now;
+
+    const bullet = new THREE.Mesh(new THREE.SphereGeometry(w.size, 8, 8), new THREE.MeshBasicMaterial({ color: w.color }));
+    bullet.position.copy(player.position);
+    bullet.position.y += 2;
+    
+    const dirX = Math.sin(player.rotation.y);
+    const dirZ = Math.cos(player.rotation.y);
+    
+    bullet.position.x += dirX * 2;
+    bullet.position.z += dirZ * 2;
+    
+    const velocity = new THREE.Vector3(dirX, 0, dirZ).multiplyScalar(w.speed);
+    bullet.userData = { velocity: velocity, life: 100 };
+    
+    scene.add(bullet);
+    bullets.push(bullet);
   },
 
   animate() {
@@ -168,9 +209,10 @@ const Game3D = {
     if (keys['a'] || keys['arrowleft']) moveX -= 1;
     if (keys['d'] || keys['arrowright']) moveX += 1;
 
+    // ИСПРАВЛЕНИЕ ДЖОЙСТИКА
     if (joystickActive) {
       moveX = joystickVector.x;
-      moveZ = -joystickVector.y; // Инвертируем Z для 3D пространства
+      moveZ = joystickVector.y; // Вперед = вверх по джойстику
     }
 
     if (moveX !== 0 || moveZ !== 0) {
@@ -178,10 +220,10 @@ const Game3D = {
       const normX = moveX / length;
       const normZ = moveZ / length;
       
-      // Поворачиваем игрока в сторону движения
+      // Поворот модели
       player.rotation.y = Math.atan2(normX, normZ);
       
-      // Двигаем игрока
+      // Движение
       player.position.x += normX * speed * delta;
       player.position.z += normZ * speed * delta;
     }
@@ -189,25 +231,48 @@ const Game3D = {
     // Физика прыжка
     velocityY += gravity * delta;
     player.position.y += velocityY * delta;
-
     if (player.position.y <= 0) {
       player.position.y = 0;
       velocityY = 0;
       isGrounded = true;
     }
 
-    // Машины ездят
+    // Машины
     cars.forEach(car => {
       car.position.x += car.userData.speed * delta;
       if (car.position.x > 800) car.position.x = -800;
       if (car.position.x < -800) car.position.x = 800;
     });
 
-    // Камера
-    const camOffset = new THREE.Vector3(0, 10, 20);
-    camOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), player.rotation.y);
-    camera.position.lerp(player.position.clone().add(camOffset), 0.1);
-    camera.lookAt(player.position.x, player.position.y + 2, player.position.z);
+    // Пули
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      const b = bullets[i];
+      b.position.add(b.userData.velocity.clone().multiplyScalar(delta));
+      b.userData.life -= delta * 60;
+      
+      buildings.forEach(bld => {
+        if (bld.position.distanceTo(b.position) < 20) {
+          scene.remove(b);
+          bullets = bullets.filter(x => x !== b);
+        }
+      });
+
+      if (b.userData.life <= 0) {
+        scene.remove(b);
+        bullets = bullets.filter(x => x !== b);
+      }
+    }
+
+    // КАМЕРА ОТ ТРЕТЬЕГО ЛИЦА (КАК В GTA)
+    const camOffset = new THREE.Vector3(0, 8, 18); // Высота и дистанция
+    camOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), player.rotation.y); // Вращается вместе с игроком
+    
+    // Плавное движение камеры
+    const targetCamPos = player.position.clone().add(camOffset);
+    camera.position.lerp(targetCamPos, 0.1);
+    
+    // Смотрим чуть выше игрока
+    camera.lookAt(player.position.x, player.position.y + 3, player.position.z);
 
     renderer.render(scene, camera);
   }
