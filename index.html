@@ -10,32 +10,37 @@
 <body style="touch-action: none;">
   <div id="game">
     <div id="canvas-container"></div>
+    
     <div id="hud">
       <div class="hud-item">💵 <span id="money">10000</span> ₽</div>
       <div class="hud-item">⭐ <span id="reputation">0</span></div>
-      <div class="hud-item">🏛️ <span id="cityrank">Гражданин</span></div>
-      <div class="hud-item">🕐 <span id="clock">08:00</span></div>
       <div class="hud-item" id="weapon-hud">🔫 Пистолет</div>
+      <div class="hud-item" id="location">📍 Улица</div>
     </div>
+
     <div id="main-menu">
       <h1>БРЕНДОВ ГОРОД 3D</h1>
-      <p class="subtitle">Стреляй, прыгай, разрушай!</p>
+      <p class="subtitle">Полноценная 3D-песочница. Сохранения, машины, город!</p>
       <button id="btn-new" style="touch-action: manipulation;">Новая игра</button>
+      <button id="btn-load" style="touch-action: manipulation; background: #4caf50; color: white; margin-top: 10px;">Загрузить сохранение</button>
     </div>
+
+    <div id="interact-menu" class="hidden">
+      <div id="interact-title"></div>
+      <div id="interact-options"></div>
+    </div>
+
     <div id="toast-container"></div>
     
     <div id="mobile-controls">
-      <!-- Джойстик -->
-      <div class="joystick-container" id="joystick-zone">
+      <div class="joystick-container">
         <div class="joystick-base">
           <div class="joystick-stick" id="joystick-stick"></div>
         </div>
       </div>
-      <!-- Кнопка Прыжка -->
-      <button class="action-btn" id="btn-action" style="touch-action: manipulation;">⬆️</button>
-      <!-- Кнопка Стрельбы -->
+      <button class="action-btn" id="btn-action" style="touch-action: manipulation;">E</button>
+      <button class="jump-btn" id="btn-jump" style="touch-action: manipulation;">⬆️</button>
       <button class="shoot-btn" id="btn-shoot" style="touch-action: manipulation;">🔫</button>
-      <!-- Кнопка Смены Оружия -->
       <button class="switch-btn" id="btn-switch" style="touch-action: manipulation;">🔄</button>
     </div>
   </div>
