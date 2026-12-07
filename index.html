@@ -3,24 +3,22 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-  <title>БРЕНДОВ ГОРОД RP</title>
+  <title>БРЕНДОВ ГОРОД: RP</title>
   <style>
     * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',Arial,sans-serif; user-select:none; -webkit-user-select:none; }
     body { background:#000; overflow:hidden; color:#fff; touch-action: none; }
     #canvas-container { position:absolute; top:0; left:0; width:100vw; height:100vh; z-index:1; }
     
-    /* HUD */
     #hud { position:absolute; top:15px; left:15px; display:flex; flex-direction:column; gap:6px; z-index:10; pointer-events:none; }
     .hud-item { background: rgba(15, 15, 20, 0.7); backdrop-filter: blur(8px); padding: 8px 15px; border-radius: 10px; font-size: 14px; font-weight: bold; border-left: 3px solid #ffcc00; }
     #wanted-hud { display:none; border-left-color: #ff0000; color: #ff0000; }
+    #status-hud { display:none; border-left-color: #2196f3; }
     
-    /* Меню */
     #main-menu { position:absolute; inset:0; background: radial-gradient(circle at center, #1a1a2e, #0f0f15); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:15px; z-index:200; text-align:center; padding: 20px; }
     #main-menu.hidden { display:none; }
     h1 { font-size: clamp(36px, 8vw, 70px); color: #ffcc00; text-shadow: 4px 4px 0 #000; margin-bottom: 10px; }
     .menu-btn { padding: 16px 60px; font-size: 20px; font-weight: bold; background: #ffcc00; color: #000; border: none; border-radius: 12px; cursor: pointer; }
 
-    /* Управление */
     #mobile-controls { position: absolute; inset: 0; pointer-events: none; z-index: 50; }
     .joystick-container { position: absolute; bottom: 30px; left: 30px; width: 120px; height: 120px; pointer-events: auto; }
     .joystick-base { width: 100%; height: 100%; background: rgba(255, 255, 255, 0.15); border: 2px solid rgba(255, 255, 255, 0.4); border-radius: 50%; position: relative; display: flex; align-items: center; justify-content: center; }
@@ -43,14 +41,14 @@
     
     <div id="hud">
       <div class="hud-item">💵 <span id="money">10000</span> ₽</div>
-      <div class="hud-item" id="job-hud" style="display:none;">💼 <span id="job-name">Безработный</span></div>
+      <div class="hud-item" id="status-hud">📜 <span id="status-text">Мирянин</span></div>
       <div class="hud-item" id="wanted-hud">🚨 РОЗЫСК: <span id="stars">★</span></div>
       <div class="hud-item" id="location">📍 Улица</div>
     </div>
 
     <div id="main-menu">
-      <h1>БРЕНДОВ ГОРОД</h1>
-      <p style="color:#aaa; margin-bottom:20px;">RP-симулятор: работа, учеба, полиция</p>
+      <h1>БРЕНДОВ ГОРОД RP</h1>
+      <p style="color:#aaa; margin-bottom:20px;">Жизнь, духовенство, карьера</p>
       <button class="menu-btn" id="btn-new">Начать игру</button>
     </div>
 
@@ -68,17 +66,22 @@
 
   <script>
     let scene, camera, renderer, clock;
-    let player, buildings = [], cars = [], cops = [], bullets = [], airplane, jobMarker, uniMarker, semMarker;
+    let player, buildings = [], cars = [], cops = [], bullets = [], mountains = [];
     let keys = {}, joyActive = false, joyVec = {x:0, y:0};
-    let isInCar = false, currentCar = null, isInPlane = false;
+    let isInCar = false, currentCar = null;
     let wantedLevel = 0;
     let velY = 0, isGrounded = true;
     let playerMoney = 10000;
-    let currentJob = "Безработный";
-    let jobProgress = 0;
+    
+    // Игровые статусы
+    let playerRank = "Мирянин";
+    let isMarried = false;
+    let isBlackClergy = false;
+    let currentJob = "";
     let isInCourt = false;
+    let currentTarget = null;
 
-    const GAME_SPEED = 25, CAR_SPEED = 60, PLANE_SPEED = 100;
+    const GAME_SPEED = 25, CAR_SPEED = 60;
 
     function startGame() {
       document.getElementById('main-menu').classList.add('hidden');
@@ -93,41 +96,52 @@
       renderer.shadowMap.enabled = true;
       document.getElementById('canvas-container').appendChild(renderer.domElement);
 
-      scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+      scene.add(new THREE.AmbientLight(0xffffff, 0.7));
       const sun = new THREE.DirectionalLight(0xffffff, 0.8);
       sun.position.set(50, 100, 50); sun.castShadow = true; scene.add(sun);
 
-      const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: 0x2d5a27 }));
-      ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-
-      const roadMat = new THREE.MeshLambertMaterial({ color: 0x222222 });
-      for (let z = -1200; z <= 1200; z += 100) {
-        const road = new THREE.Mesh(new THREE.PlaneGeometry(2400, 30), roadMat);
-        road.rotation.x = -Math.PI / 2; road.position.set(0, 0.1, z); scene.add(road);
-      }
-
+      createTerrain();
       createCity();
       createCars();
-      createAirport();
       createPlayer();
-      createMarkers();
+      createInteractableSpots();
 
       clock = new THREE.Clock();
       setupControls();
       animate();
     }
 
+    function createTerrain() {
+      // Трава
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: 0x2d5a27 }));
+      ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+
+      // Дороги
+      const roadMat = new THREE.MeshLambertMaterial({ color: 0x222222 });
+      for (let z = -1200; z <= 1200; z += 100) {
+        const road = new THREE.Mesh(new THREE.PlaneGeometry(2400, 30), roadMat);
+        road.rotation.x = -Math.PI / 2; road.position.set(0, 0.1, z); scene.add(road);
+      }
+
+      // Горы на горизонте
+      for(let i=0; i<10; i++) {
+        const m = new THREE.Mesh(new THREE.ConeGeometry(200, 150, 4), new THREE.MeshLambertMaterial({color: 0x556b2f}));
+        m.position.set(Math.random() * 3000 - 1500, 75, Math.random() * 3000 - 1500);
+        scene.add(m);
+      }
+    }
+
     function createCity() {
       const canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 64;
-      const ctx = canvas.getContext('2d'); ctx.fillStyle = '#333'; ctx.fillRect(0,0,64,64);
-      ctx.fillStyle = '#ffeb3b'; for(let y=8; y<64; y+=16) { for(let x=8; x<64; x+=16) { if(Math.random()>0.3) ctx.fillRect(x, y, 8, 8); } }
-      const tex = new THREE.CanvasTexture(canvas); tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(2, 4);
+      const ctx = canvas.getContext('2d'); ctx.fillStyle = '#555'; ctx.fillRect(0,0,64,64);
+      ctx.fillStyle = '#88bbff'; for(let y=8; y<64; y+=16) { for(let x=8; x<64; x+=16) { if(Math.random()>0.2) ctx.fillRect(x, y, 8, 8); } }
+      const tex = new THREE.CanvasTexture(canvas); tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(2, 6);
       
-      const colors = [0x8b6f47, 0x4a7c59, 0x3d5a80, 0x7c4a4a, 0x5c2d91];
-      for (let x = -1000; x <= 1000; x += 100) {
-        for (let z = 20; z <= 1000; z += 100) {
+      const colors = [0x8b6f47, 0x4a7c59, 0x3d5a80, 0x7c4a4a, 0x5c2d91, 0xdddddd];
+      for (let x = -800; x <= 800; x += 100) {
+        for (let z = 50; z <= 800; z += 100) {
           if (x % 100 === 0 || z % 100 === 0) continue;
-          const w = 25 + Math.random() * 20, h = 40 + Math.random() * 60, d = 25 + Math.random() * 20;
+          const w = 20 + Math.random() * 20, h = 50 + Math.random() * 100, d = 20 + Math.random() * 20;
           const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: colors[Math.floor(Math.random()*colors.length)], map: tex }));
           b.position.set(x + 40, h / 2, z + 40); b.castShadow = true; b.receiveShadow = true;
           scene.add(b); buildings.push(b);
@@ -141,40 +155,19 @@
         { name: 'Спорткар', color: 0xff0000, w: 2.2, h: 0.8, l: 4.5, speed: 80 },
         { name: 'Грузовик', color: 0x95a5a6, w: 2.5, h: 2.5, l: 6, speed: 30 }
       ];
-      
-      for (let i = 0; i < 30; i++) {
+      for (let i = 0; i < 20; i++) {
         const type = carTypes[Math.floor(Math.random() * carTypes.length)];
         const car = new THREE.Group();
         const body = new THREE.Mesh(new THREE.BoxGeometry(type.w, type.h, type.l), new THREE.MeshLambertMaterial({ color: type.color }));
         body.position.y = type.h / 2 + 0.3; body.castShadow = true; car.add(body);
-        
         if(type.name !== 'Спорткар') {
           const roof = new THREE.Mesh(new THREE.BoxGeometry(type.w - 0.2, type.h * 0.8, type.l / 2), new THREE.MeshLambertMaterial({ color: 0x222222 }));
           roof.position.set(0, type.h + 0.3, -0.5); car.add(roof);
         }
-
-        car.position.set(Math.random() * 1600 - 800, 0, 100 + Math.random() * 800);
-        car.userData = { speed: (Math.random() > 0.5 ? 1 : -1) * type.speed, maxSpeed: type.speed };
+        car.position.set(Math.random() * 1600 - 800, 0, 200 + Math.random() * 600);
+        car.userData = { speed: (Math.random() > 0.5 ? 1 : -1) * type.speed };
         scene.add(car); cars.push(car);
       }
-    }
-
-    function createAirport() {
-      const runway = new THREE.Mesh(new THREE.PlaneGeometry(80, 600), new THREE.MeshLambertMaterial({ color: 0x444444 }));
-      runway.rotation.x = -Math.PI / 2; runway.position.set(-700, 0.1, -700); scene.add(runway);
-
-      airplane = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 25, 16), new THREE.MeshLambertMaterial({ color: 0xffffff }));
-      body.rotation.x = Math.PI / 2; body.position.y = 4; airplane.add(body);
-      
-      const cockpit = new THREE.Mesh(new THREE.SphereGeometry(2.5, 16, 16), new THREE.MeshLambertMaterial({ color: 0x333333 }));
-      cockpit.position.set(0, 4, 12.5); airplane.add(cockpit);
-      
-      const wing = new THREE.Mesh(new THREE.BoxGeometry(30, 0.5, 5), new THREE.MeshLambertMaterial({ color: 0xdddddd }));
-      wing.position.set(0, 4, 0); airplane.add(wing);
-
-      airplane.position.set(-700, 0, -700);
-      scene.add(airplane);
     }
 
     function createPlayer() {
@@ -189,25 +182,32 @@
       player.legL = new THREE.Mesh(legGeo, legMat); player.legL.position.set(-0.25, 0.5, 0); player.add(player.legL);
       player.legR = new THREE.Mesh(legGeo, legMat); player.legR.position.set(0.25, 0.5, 0); player.add(player.legR);
 
-      player.position.set(0, 0, 50);
+      player.position.set(0, 0, 20);
       scene.add(player);
     }
 
-    function createMarkers() {
-      // Маркер работы
-      jobMarker = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 0.5, 32), new THREE.MeshBasicMaterial({ color: 0xffff00, transparent: true, opacity: 0.5 }));
-      jobMarker.position.set(50, 0.3, 50);
-      scene.add(jobMarker);
+    function createInteractableSpots() {
+      // Семинария (Белое духовенство - можно жениться)
+      const sem = new THREE.Mesh(new THREE.BoxGeometry(40, 30, 40), new THREE.MeshLambertMaterial({color: 0xffffff}));
+      sem.position.set(-200, 15, 100); scene.add(sem);
+      sem.userData = { type: 'seminary_white' };
 
-      // Маркер ВУЗа
-      uniMarker = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 0.5, 32), new THREE.MeshBasicMaterial({ color: 0x0000ff, transparent: true, opacity: 0.5 }));
-      uniMarker.position.set(-50, 0.3, 50);
-      scene.add(uniMarker);
+      // Монастырь (Черное духовенство - целибат)
+      const mon = new THREE.Mesh(new THREE.BoxGeometry(40, 30, 40), new THREE.MeshLambertMaterial({color: 0x333333}));
+      mon.position.set(200, 15, 100); scene.add(mon);
+      mon.userData = { type: 'seminary_black' };
 
-      // Маркер Семинарии
-      semMarker = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 0.5, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5 }));
-      semMarker.position.set(0, 0.3, 100);
-      scene.add(semMarker);
+      // ЗАГС
+      const zags = new THREE.Mesh(new THREE.BoxGeometry(30, 15, 30), new THREE.MeshLambertMaterial({color: 0xffc0cb}));
+      zags.position.set(0, 7.5, 150); scene.add(zags);
+      zags.userData = { type: 'zags' };
+
+      // Церковный суд
+      const court = new THREE.Mesh(new THREE.BoxGeometry(40, 25, 40), new THREE.MeshLambertMaterial({color: 0x8b0000}));
+      court.position.set(-200, 12.5, 200); scene.add(court);
+      court.userData = { type: 'church_court' };
+
+      buildings.push(sem, mon, zags, court);
     }
 
     function setupControls() {
@@ -231,7 +231,10 @@
         const dist = Math.hypot(dx, dy);
         if(dist > 40) { dx = (dx/dist)*40; dy = (dy/dist)*40; }
         stick.style.transform = `translate(${dx}px, ${dy}px)`;
-        joyVec.x = dx / 40; joyVec.y = dy / 40;
+        
+        // ИНВЕРСИЯ Y: Если тянем вверх (dy < 0), то идем вперед
+        joyVec.x = dx / 40; 
+        joyVec.y = dy / 40; 
       };
 
       base.addEventListener('touchstart', e => { joyActive = true; moveJoy(e); }, {passive: false});
@@ -244,48 +247,126 @@
     }
 
     function interact() {
-      if(isInCourt) return; // Нельзя двигаться во время суда
+      if(isInCourt) return;
 
-      if(isInCar || isInPlane) {
-        isInCar = false; isInPlane = false;
+      if(isInCar) {
+        isInCar = false;
         player.position.copy(currentCar.position); player.position.y = 0;
         player.visible = true; currentCar = null;
         document.getElementById('location').textContent = '📍 Улица';
         return;
       }
 
-      if(player.position.distanceTo(airplane.position) < 30) {
-        isInPlane = true; currentCar = airplane; player.visible = false;
-        document.getElementById('location').textContent = '📍 Самолет';
-        return;
-      }
-
-      let near = null, min = 15;
+      let nearCar = null, minDist = 15;
       cars.forEach(c => {
         const d = player.position.distanceTo(c.position);
-        if(d < min) { min = d; near = c; }
+        if(d < minDist) { minDist = d; nearCar = c; }
       });
-      if(near) {
-        isInCar = true; currentCar = near; player.visible = false;
+      if(nearCar) {
+        isInCar = true; currentCar = nearCar; player.visible = false;
         document.getElementById('location').textContent = '📍 В машине';
         return;
       }
 
-      // Проверка маркеров
-      if(player.position.distanceTo(jobMarker.position) < 10) {
-        currentJob = "Курьер";
-        jobProgress = 0;
-        document.getElementById('job-hud').style.display = 'block';
-        document.getElementById('job-name').textContent = currentJob;
-        showToast("💼 Вы устроились курьером! Соберите 5 посылок (желтые кубы).");
-      } else if(player.position.distanceTo(uniMarker.position) < 10) {
-        showToast("🎓 Вы поступили в Университет! (Демо)");
-      } else if(player.position.distanceTo(semMarker.position) < 10) {
-        showToast("⛪ Вы поступили в Семинарию! (Демо)");
+      // Поиск зданий для взаимодействия
+      let bldNear = null;
+      buildings.forEach(b => {
+        if(b.userData && b.userData.type) {
+          if(player.position.distanceTo(b.position) < 30) bldNear = b;
+        }
+      });
+
+      if(bldNear) {
+        handleBuildingInteraction(bldNear.userData.type);
       }
     }
 
-    function jump() { if(isGrounded && !isInCar && !isInPlane && !isInCourt) { velY = 20; isGrounded = false; } }
+    function handleBuildingInteraction(type) {
+      if(type === 'seminary_white') {
+        if(playerRank === "Мирянин") {
+          if(confirm("Поступить в Семинарию (Белое духовенство)?\nВы сможете создать семью.")) {
+            playerRank = "Семинарист (Белый)";
+            isBlackClergy = false;
+            updateHUD();
+            showToast("📜 Вы поступили в Семинарию!");
+          }
+        } else if(playerRank === "Семинарист (Белый)") {
+          if(confirm("Принять сан Дьякона?")) {
+            playerRank = "Дьякон (Белый)";
+            updateHUD();
+            showToast("☦️ Вы рукоположены в Дьяконы!");
+          }
+        } else if(playerRank === "Дьякон (Белый)") {
+          if(confirm("Принять сан Иерея (Священника)?")) {
+            playerRank = "Иерей (Белый)";
+            updateHUD();
+            showToast("☦️ Вы рукоположены в Иерея!");
+          }
+        }
+      } 
+      else if(type === 'seminary_black') {
+        if(playerRank === "Мирянин" && !isMarried) {
+          if(confirm("Поступить в Монастырь (Черное духовенство)?\nВы дадите обет безбрачия.")) {
+            playerRank = "Послушник (Черный)";
+            isBlackClergy = true;
+            updateHUD();
+            showToast("📜 Вы в монастыре. Обет безбрачия дан.");
+          }
+        } else if(playerRank === "Послушник (Черный)") {
+          if(confirm("Принять монашеский постриг?")) {
+            playerRank = "Монах";
+            updateHUD();
+            showToast("☦️ Вы приняли постриг!");
+          }
+        } else if(playerRank === "Монах") {
+          if(confirm("Стать Иеромонахом?")) {
+            playerRank = "Иеромонах";
+            updateHUD();
+          }
+        } else if(playerRank === "Иеромонах") {
+          if(confirm("Стать Епископом?")) {
+            playerRank = "Епископ";
+            updateHUD();
+          }
+        } else if(playerRank === "Епископ") {
+          if(confirm("Стать Патриархом?")) {
+            playerRank = "Патриарх";
+            updateHUD();
+            showToast("👑 Вы стали Патриархом!");
+          }
+        }
+      }
+      else if(type === 'zags') {
+        if(playerRank.includes("Белый") || playerRank === "Мирянин") {
+          if(!isMarried) {
+            if(confirm("Жениться? (Стоимость: 5000 ₽)")) {
+              if(playerMoney >= 5000) {
+                playerMoney -= 5000;
+                isMarried = true;
+                updateHUD();
+                showToast("💍 Вы женились!");
+              } else showToast("Не хватает денег!");
+            }
+          } else showToast("Вы уже женаты.");
+        } else if(isBlackClergy) {
+          showToast("❌ Черное духовенство не может жениться!");
+        }
+      }
+      else if(type === 'church_court') {
+        if(confirm("Церковный суд: Покаяться в грехах?")) {
+          showToast("⚖️ Вы отпущены с миром.");
+          wantedLevel = 0;
+          document.getElementById('wanted-hud').style.display = 'none';
+        }
+      }
+    }
+
+    function updateHUD() {
+      document.getElementById('status-hud').style.display = 'block';
+      document.getElementById('status-text').textContent = playerRank + (isMarried ? " (Женат)" : "");
+    }
+
+    function jump() { if(isGrounded && !isInCar && !isInCourt) { velY = 20; isGrounded = false; } }
 
     function shoot() {
       if(isInCar || isInCourt) return;
@@ -316,35 +397,27 @@
     function animate() {
       requestAnimationFrame(animate);
       const delta = clock.getDelta();
-      if(isInCourt) return; // Пауза во время суда
+      if(isInCourt) return; 
 
-      let speed = isInPlane ? PLANE_SPEED : (isInCar ? CAR_SPEED : GAME_SPEED);
-      
+      let speed = isInCar ? CAR_SPEED : GAME_SPEED;
       let mx = 0, mz = 0;
+      
       if(keys['w'] || keys['arrowup']) mz -= 1;
       if(keys['s'] || keys['arrowdown']) mz += 1;
       if(keys['a'] || keys['arrowleft']) mx -= 1;
       if(keys['d'] || keys['arrowright']) mx += 1;
       
-      // ТАНКОВОЕ УПРАВЛЕНИЕ (Повороты)
       if(joyActive) {
         mx = joyVec.x; 
         mz = joyVec.y;
-        if(mz < -0.2) speed = Math.abs(speed); // Вперед
-        else if(mz > 0.2) speed = -Math.abs(speed); // Назад
-        else speed = 0; // Стоим, если стик по центру
-        
-        player.rotation.y -= mx * 3 * delta; // Поворот влево/вправо
+        if(mz < -0.1) speed = Math.abs(speed); // Вперед
+        else if(mz > 0.1) speed = -Math.abs(speed); // Назад
+        else speed = 0; 
+        player.rotation.y -= mx * 3 * delta; // Поворот
       }
 
       if(mz !== 0 || (joyActive && mx !== 0)) {
-        if(isInPlane && currentCar) {
-          currentCar.rotation.y = player.rotation.y;
-          currentCar.position.x += Math.sin(player.rotation.y) * speed * delta;
-          currentCar.position.z += Math.cos(player.rotation.y) * speed * delta;
-          currentCar.position.y += 30 * delta;
-          player.position.copy(currentCar.position);
-        } else if(isInCar && currentCar) {
+        if(isInCar && currentCar) {
           currentCar.rotation.y = player.rotation.y;
           currentCar.position.x += Math.sin(player.rotation.y) * speed * delta;
           currentCar.position.z += Math.cos(player.rotation.y) * speed * delta;
@@ -360,21 +433,14 @@
             player.legL.rotation.x = 0; player.legR.rotation.x = 0;
           }
         }
-      } else if(!isInCar && !isInPlane) {
+      } else if(!isInCar) {
         player.legL.rotation.x = 0; player.legR.rotation.x = 0;
       }
 
-      if(!isInCar && !isInPlane) {
+      if(!isInCar) {
         velY -= 50 * delta;
         player.position.y += velY * delta;
         if(player.position.y <= 0) { player.position.y = 0; velY = 0; isGrounded = true; }
-      }
-
-      // Работа Курьером (сбор кубов)
-      if(currentJob === "Курьер") {
-        if(buildings.length > 0) {
-           // Упрощенно: просто собираем желтые кубы, если они есть
-        }
       }
 
       cops.forEach(cop => {
@@ -396,9 +462,9 @@
         if(b.userData.life <= 0) { scene.remove(b); bullets.splice(i, 1); }
       }
 
-      const camOff = new THREE.Vector3(0, isInPlane ? 30 : (isInCar ? 10 : 8), isInPlane ? 50 : (isInCar ? 20 : 18));
+      const camOff = new THREE.Vector3(0, isInCar ? 10 : 8, isInCar ? 20 : 18);
       camOff.applyAxisAngle(new THREE.Vector3(0,1,0), player.rotation.y);
-      const targetPos = currentCar ? currentCar.position : player.position;
+      const targetPos = isInCar && currentCar ? currentCar.position : player.position;
       camera.position.lerp(targetPos.clone().add(camOff), 0.1);
       camera.lookAt(targetPos.x, targetPos.y + 3, targetPos.z);
 
@@ -407,23 +473,23 @@
 
     function startCourt() {
       isInCourt = true;
-      showToast("🚔 Вас задержали! Начинается суд...");
+      showToast("🚔 Вас задержали! Суд...");
       
       setTimeout(() => {
-        const choice = confirm("СУД: Вы признаете вину? (OK - Признать, Отмена - Отрицать)");
+        const choice = confirm("СУД: Признаете вину? (OK - Да, Отмена - Нет)");
         if(choice) {
           playerMoney -= 2000;
-          showToast("⚖️ Суд: Штраф 2000 ₽. Вы отпущены.");
+          showToast("⚖️ Штраф 2000 ₽.");
         } else {
           playerMoney -= 5000;
-          showToast("⚖️ Суд: Штраф 5000 ₽ за неуважение. Вы отпущены.");
+          showToast("⚖️ Штраф 5000 ₽.");
         }
         
         document.getElementById('money').textContent = playerMoney;
         wantedLevel = 0;
         document.getElementById('wanted-hud').style.display = 'none';
-        player.position.set(0, 0, 50);
-        if(isInCar || isInPlane) { isInCar = false; isInPlane = false; player.visible = true; currentCar = null; }
+        player.position.set(0, 0, 20);
+        if(isInCar) { isInCar = false; player.visible = true; currentCar = null; }
         cops.forEach(c => scene.remove(c)); cops = [];
         isInCourt = false;
       }, 2000);
