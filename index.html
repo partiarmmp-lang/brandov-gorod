@@ -7,33 +7,28 @@
   <title>БРЕНДОВ ГОРОД: Абсолютная Империя</title>
   <style>
     * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',Arial,sans-serif; user-select:none; -webkit-user-select:none; }
-    body { background:#000; overflow:hidden; color:#fff; touch-action: none; }
+    body { background:#000; overflow:hidden; color:#fff; touch-action:none; }
     #canvas-container { position:absolute; top:0; left:0; width:100vw; height:100vh; z-index:1; }
-
     #hud { position:absolute; top:15px; left:15px; display:flex; flex-direction:column; gap:6px; z-index:10; pointer-events:none; }
-    .hud-item { background: rgba(15, 15, 20, 0.8); padding: 8px 15px; border-radius: 10px; font-size: 14px; font-weight: bold; border-left: 3px solid #ffcc00; }
-    #wanted-hud { display:none; border-left-color: #ff0000; color: #ff0000; }
-    #status-hud { display:none; border-left-color: #2196f3; }
-    #auth-hud { display:none; border-left-color: #ffd700; color: #ffd700; }
-
-    #main-menu { position:absolute; inset:0; background: radial-gradient(circle at center, #1a1a2e, #0f0f15); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:15px; z-index:200; text-align:center; padding: 20px; }
+    .hud-item { background:rgba(15,15,20,.8); padding:8px 15px; border-radius:10px; font-size:14px; font-weight:bold; border-left:3px solid #ffcc00; }
+    #wanted-hud { display:none; border-left-color:#f00; color:#f00; }
+    #status-hud { display:none; border-left-color:#2196f3; }
+    #auth-hud { display:none; border-left-color:#ffd700; color:#ffd700; }
+    #main-menu { position:absolute; inset:0; background:radial-gradient(circle at center,#1a1a2e,#0f0f15); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:15px; z-index:200; text-align:center; padding:20px; }
     #main-menu.hidden { display:none; }
-    h1 { font-size: clamp(36px, 8vw, 70px); color: #ffcc00; text-shadow: 4px 4px 0 #000; margin-bottom: 10px; }
-    .menu-btn { padding: 16px 60px; font-size: 20px; font-weight: bold; background: #ffcc00; color: #000; border: none; border-radius: 12px; cursor: pointer; }
-
-    #mobile-controls { position: absolute; inset: 0; pointer-events: none; z-index: 50; }
-    .joystick-container { position: absolute; bottom: 30px; left: 30px; width: 120px; height: 120px; pointer-events: auto; }
-    .joystick-base { width: 100%; height: 100%; background: rgba(255, 255, 255, 0.15); border: 2px solid rgba(255, 255, 255, 0.4); border-radius: 50%; position: relative; display: flex; align-items: center; justify-content: center; }
-    .joystick-stick { width: 50px; height: 50px; background: rgba(255, 204, 0, 0.9); border-radius: 50%; position: absolute; }
-
-    .btn { position: absolute; border-radius: 50%; color: white; font-weight: bold; border: 3px solid rgba(255, 255, 255, 0.5); pointer-events: auto; display: flex; align-items: center; justify-content: center; }
-    #btn-action { bottom: 40px; right: 120px; width: 70px; height: 70px; background: rgba(76, 175, 80, 0.8); font-size: 24px; }
-    #btn-shoot { bottom: 40px; right: 30px; width: 80px; height: 80px; background: rgba(255, 68, 68, 0.8); font-size: 32px; }
-    #btn-jump { bottom: 120px; right: 120px; width: 60px; height: 60px; background: rgba(33, 150, 243, 0.8); font-size: 24px; }
-
+    h1 { font-size:clamp(36px,8vw,70px); color:#ffcc00; text-shadow:4px 4px 0 #000; margin-bottom:10px; }
+    .menu-btn { padding:16px 60px; font-size:20px; font-weight:bold; background:#ffcc00; color:#000; border:none; border-radius:12px; cursor:pointer; }
+    #mobile-controls { position:absolute; inset:0; pointer-events:none; z-index:50; }
+    .joystick-container { position:absolute; bottom:30px; left:30px; width:120px; height:120px; pointer-events:auto; }
+    .joystick-base { width:100%; height:100%; background:rgba(255,255,255,.15); border:2px solid rgba(255,255,255,.4); border-radius:50%; position:relative; display:flex; align-items:center; justify-content:center; }
+    .joystick-stick { width:50px; height:50px; background:rgba(255,204,0,.9); border-radius:50%; position:absolute; }
+    .btn { position:absolute; border-radius:50%; color:white; font-weight:bold; border:3px solid rgba(255,255,255,.5); pointer-events:auto; display:flex; align-items:center; justify-content:center; }
+    #btn-action { bottom:40px; right:120px; width:70px; height:70px; background:rgba(76,175,80,.8); font-size:24px; }
+    #btn-shoot { bottom:40px; right:30px; width:80px; height:80px; background:rgba(255,68,68,.8); font-size:32px; }
+    #btn-jump { bottom:120px; right:120px; width:60px; height:60px; background:rgba(33,150,243,.8); font-size:24px; }
     #toast-container { position:absolute; top:20px; right:20px; display:flex; flex-direction:column; gap:10px; z-index:300; pointer-events:none; }
-    .toast { background: rgba(10, 10, 15, 0.95); padding: 12px 20px; border-radius: 8px; border-left: 4px solid #4caf50; animation: slideIn 0.3s ease; font-size: 14px; }
-    @keyframes slideIn { from{transform:translateX(400px);opacity:0} to{transform:translateX(0);opacity:1} }
+    .toast { background:rgba(10,10,15,.95); padding:12px 20px; border-radius:8px; border-left:4px solid #4caf50; animation:slideIn .3s ease; font-size:14px; }
+    @keyframes slideIn { from { transform:translateX(400px); opacity:0 } to { transform:translateX(0); opacity:1 } }
   </style>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
@@ -51,7 +46,7 @@
 
     <div id="main-menu">
       <h1>БРЕНДОВ ГОРОД</h1>
-      <p style="color:#aaa; margin-bottom:20px;">Абсолютная RP-Империя</p>
+      <p style="color:#aaa;margin-bottom:20px;">Абсолютная RP-Империя</p>
       <button class="menu-btn" id="btn-new">Начать игру</button>
     </div>
 
@@ -72,34 +67,41 @@
     let player, cityGroup, interiorGroup;
     let buildings = [], cars = [], npcs = [], airplane;
     let interiorMarkers = [];
-    let keys = {}, joyActive = false, joyVec = {x:0, y:0};
+    let keys = {}, joyActive = false, joyVec = {x:0,y:0};
     let isInCar = false, currentCar = null, isInPlane = false;
     let velY = 0, isGrounded = true, isInsideInterior = false;
     let currentCity = "brandov";
 
-    // Прогресс
     let money = 100000, rank = "Мирянин", clergyType = "", authority = 0;
     let playerParish = null;
     let playerBodyMesh;
 
     function startGame() {
       document.getElementById('main-menu').classList.add('hidden');
+
       scene = new THREE.Scene();
       scene.background = new THREE.Color(0x87CEEB);
       scene.fog = new THREE.Fog(0x87CEEB, 50, 800);
 
-      camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
-      renderer = new THREE.WebGLRenderer({ antialias: true });
+      camera = new THREE.PerspectiveCamera(
+        60, window.innerWidth / window.innerHeight, 0.1, 1000
+      );
+
+      renderer = new THREE.WebGLRenderer({antialias:true});
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.shadowMap.enabled = true;
       document.getElementById('canvas-container').appendChild(renderer.domElement);
 
       scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+
       const sun = new THREE.DirectionalLight(0xffffff, 0.8);
-      sun.position.set(50, 100, 50); sun.castShadow = true; scene.add(sun);
+      sun.position.set(50,100,50);
+      sun.castShadow = true;
+      scene.add(sun);
 
       cityGroup = new THREE.Group();
       scene.add(cityGroup);
+
       interiorGroup = new THREE.Group();
       interiorGroup.visible = false;
       scene.add(interiorGroup);
@@ -113,128 +115,221 @@
     }
 
     function buildCity(cityName) {
-      while(cityGroup.children.length > 0) cityGroup.remove(cityGroup.children[0]);
-      buildings = []; cars = []; npcs = [];
-      currentCity = cityName;
-
-      const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: 0x2d5a27 }));
-      ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; cityGroup.add(ground);
-
-      if(cityName === "brandov") {
-        createBuilding("Семинария", -200, 100, 0xffffff, 40, 30, 40);
-        createBuilding("Церковь", 0, 150, 0xdddccc, 50, 30, 50);
-        createBuilding("Мэрия", -100, 300, 0x1e3a8a, 50, 40, 50);
-        createBuilding("Синод", 0, 400, 0x800080, 60, 40, 60);
-        addNPC("Семинарист", 0xffffff, -200, 80, "student");
-        addNPC("Гражданин", 0x888888, 100, 100, "citizen");
-      } else {
-        createBuilding("Кафедральный Собор", 0, 150, 0xffffff, 60, 50, 60);
-        createBuilding("Правительство", -100, 300, 0x7c1d1d, 60, 50, 60);
-        createBuilding("Мэрия Столицы", 100, 300, 0x1e3a8a, 50, 40, 50);
-        addNPC("Патриарх", 0xffffff, 0, 130, "patriarch");
+      while(cityGroup.children.length > 0) {
+        cityGroup.remove(cityGroup.children[0]);
       }
 
-      for(let i=0; i<4; i++) {
-        const plot = new THREE.Mesh(new THREE.BoxGeometry(30, 1, 30), new THREE.MeshBasicMaterial({ color: 0x4caf50, transparent: true, opacity: 0.3 }));
-        plot.position.set(400 + i*50, 0.5, 400);
-        plot.userData = { isPlot: true, built: false };
-        cityGroup.add(plot); buildings.push(plot);
-        createLabel("Участок (E)", 400 + i*50, 5, 400, cityGroup);
+      buildings = [];
+      cars = [];
+      npcs = [];
+      currentCity = cityName;
+
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(4000,4000),
+        new THREE.MeshLambertMaterial({color:0x2d5a27})
+      );
+      ground.rotation.x = -Math.PI/2;
+      ground.receiveShadow = true;
+      cityGroup.add(ground);
+
+      if(cityName === "brandov") {
+        createBuilding("Семинария",-200,100,0xffffff,40,30,40);
+        createBuilding("Церковь",0,150,0xdddccc,50,30,50);
+        createBuilding("Мэрия",-100,300,0x1e3a8a,50,40,50);
+        createBuilding("Синод",0,400,0x800080,60,40,60);
+        addNPC("Семинарист",0xffffff,-200,80,"student");
+        addNPC("Гражданин",0x888888,100,100,"citizen");
+      } else {
+        createBuilding("Кафедральный Собор",0,150,0xffffff,60,50,60);
+        createBuilding("Правительство",-100,300,0x7c1d1d,60,50,60);
+        createBuilding("Мэрия Столицы",100,300,0x1e3a8a,50,40,50);
+        addNPC("Патриарх",0xffffff,0,130,"patriarch");
+      }
+
+      for(let i=0;i<4;i++) {
+        const plot = new THREE.Mesh(
+          new THREE.BoxGeometry(30,1,30),
+          new THREE.MeshBasicMaterial({
+            color:0x4caf50, transparent:true, opacity:0.3
+          })
+        );
+        plot.position.set(400+i*50,0.5,400);
+        plot.userData = {isPlot:true,built:false};
+        cityGroup.add(plot);
+        buildings.push(plot);
+        createLabel("Участок (E)",400+i*50,5,400,cityGroup);
       }
 
       createAirport();
       createCars();
     }
 
-    function createBuilding(name, x, z, color, w, h, d) {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: color }));
-      b.position.set(x, h/2, z); b.castShadow = true; b.receiveShadow = true;
-      b.userData = { name: name, health: 100 };
-      cityGroup.add(b); buildings.push(b);
-      createLabel(name, x, h + 5, z, cityGroup);
+    function createBuilding(name,x,z,color,w,h,d) {
+      const b = new THREE.Mesh(
+        new THREE.BoxGeometry(w,h,d),
+        new THREE.MeshLambertMaterial({color:color})
+      );
+      b.position.set(x,h/2,z);
+      b.castShadow = true;
+      b.receiveShadow = true;
+      b.userData = {name:name,health:100};
+      cityGroup.add(b);
+      buildings.push(b);
+      createLabel(name,x,h+5,z,cityGroup);
     }
 
-    function createLabel(text, x, y, z, group) {
+    function createLabel(text,x,y,z,group) {
       const canvas = document.createElement('canvas');
-      canvas.width = 256; canvas.height = 64;
+      canvas.width = 256;
+      canvas.height = 64;
       const ctx = canvas.getContext('2d');
-      ctx.fillStyle = 'rgba(0,0,0,0.8)'; ctx.fillRect(0,0,256,64);
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 24px Arial'; ctx.textAlign = 'center';
-      ctx.fillText(text, 128, 42);
+      ctx.fillStyle = 'rgba(0,0,0,0.8)';
+      ctx.fillRect(0,0,256,64);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 24px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText(text,128,42);
+
       const tex = new THREE.CanvasTexture(canvas);
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
-      sprite.position.set(x, y, z); sprite.scale.set(30, 7.5, 1);
+      const sprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({map:tex,depthTest:false})
+      );
+      sprite.position.set(x,y,z);
+      sprite.scale.set(30,7.5,1);
       group.add(sprite);
     }
 
     function createAirport() {
-      const runway = new THREE.Mesh(new THREE.PlaneGeometry(80, 600), new THREE.MeshLambertMaterial({ color: 0x444444 }));
-      runway.rotation.x = -Math.PI / 2; runway.position.set(-700, 0.1, -700); cityGroup.add(runway);
+      const runway = new THREE.Mesh(
+        new THREE.PlaneGeometry(80,600),
+        new THREE.MeshLambertMaterial({color:0x444444})
+      );
+      runway.rotation.x = -Math.PI/2;
+      runway.position.set(-700,0.1,-700);
+      cityGroup.add(runway);
+
       airplane = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 25, 16), new THREE.MeshLambertMaterial({ color: 0xffffff }));
-      body.rotation.x = Math.PI / 2; body.position.y = 4; airplane.add(body);
-      const wing = new THREE.Mesh(new THREE.BoxGeometry(30, 0.5, 5), new THREE.MeshLambertMaterial({ color: 0xdddddd }));
-      wing.position.set(0, 4, 0); airplane.add(wing);
-      airplane.position.set(-700, 0, -700); cityGroup.add(airplane);
-      createLabel("Аэропорт", -700, 15, -700, cityGroup);
+
+      const body = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.5,2.5,25,16),
+        new THREE.MeshLambertMaterial({color:0xffffff})
+      );
+      body.rotation.x = Math.PI/2;
+      body.position.y = 4;
+      airplane.add(body);
+
+      const wing = new THREE.Mesh(
+        new THREE.BoxGeometry(30,0.5,5),
+        new THREE.MeshLambertMaterial({color:0xdddddd})
+      );
+      wing.position.set(0,4,0);
+      airplane.add(wing);
+
+      airplane.position.set(-700,0,-700);
+      cityGroup.add(airplane);
+      createLabel("Аэропорт",-700,15,-700,cityGroup);
     }
 
     function createCars() {
-      for (let i = 0; i < 5; i++) {
+      for(let i=0;i<5;i++) {
         const car = new THREE.Group();
-        const body = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 4), new THREE.MeshLambertMaterial({ color: 0x3498db }));
-        body.position.y = 0.8; car.add(body);
-        car.position.set(Math.random() * 800 - 400, 0, 200 + Math.random() * 400);
-        cityGroup.add(car); cars.push(car);
+        const body = new THREE.Mesh(
+          new THREE.BoxGeometry(2,1,4),
+          new THREE.MeshLambertMaterial({color:0x3498db})
+        );
+        body.position.y = 0.8;
+        car.add(body);
+        car.position.set(
+          Math.random()*800-400,0,200+Math.random()*400
+        );
+        cityGroup.add(car);
+        cars.push(car);
       }
     }
 
-    function addNPC(name, color, x, z, role) {
+    function addNPC(name,color,x,z,role) {
       const npc = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.BoxGeometry(1, 1.5, 0.5), new THREE.MeshLambertMaterial({ color: color }));
-      body.position.y = 1.5; npc.add(body);
-      npc.position.set(x, 0, z);
-      npc.userData = { name: name, role: role };
-      cityGroup.add(npc); npcs.push(npc);
-      createLabel(name, x, 5, z, cityGroup);
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(1,1.5,0.5),
+        new THREE.MeshLambertMaterial({color:color})
+      );
+      body.position.y = 1.5;
+      npc.add(body);
+      npc.position.set(x,0,z);
+      npc.userData = {name:name,role:role};
+      cityGroup.add(npc);
+      npcs.push(npc);
+      createLabel(name,x,5,z,cityGroup);
       return npc;
     }
 
     function createPlayer() {
       player = new THREE.Group();
-      playerBodyMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1.5, 0.5), new THREE.MeshLambertMaterial({ color: 0x2c3e50 }));
-      playerBodyMesh.position.y = 1.5; playerBodyMesh.castShadow = true; player.add(playerBodyMesh);
-      const pHead = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 16), new THREE.MeshLambertMaterial({ color: 0xf5cba7 }));
-      pHead.position.y = 2.7; pHead.castShadow = true; player.add(pHead);
-      player.position.set(0, 0, 20); scene.add(player);
+
+      playerBodyMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(1,1.5,0.5),
+        new THREE.MeshLambertMaterial({color:0x2c3e50})
+      );
+      playerBodyMesh.position.y = 1.5;
+      playerBodyMesh.castShadow = true;
+      player.add(playerBodyMesh);
+
+      const pHead = new THREE.Mesh(
+        new THREE.SphereGeometry(0.4,16,16),
+        new THREE.MeshLambertMaterial({color:0xf5cba7})
+      );
+      pHead.position.y = 2.7;
+      pHead.castShadow = true;
+      player.add(pHead);
+
+      player.position.set(0,0,20);
+      scene.add(player);
     }
 
     function setupControls() {
-      document.addEventListener('keydown', e => {
+      document.addEventListener('keydown',e => {
         keys[e.key.toLowerCase()] = true;
         if(e.key === 'e') interact();
       });
-      document.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+      document.addEventListener('keyup',e => {
+        keys[e.key.toLowerCase()] = false;
+      });
 
       const stick = document.getElementById('stick');
       const base = document.querySelector('.joystick-base');
 
-      const moveJoy = (e) => {
+      const moveJoy = e => {
         if(!joyActive) return;
         e.preventDefault();
         const t = e.touches ? e.touches[0] : e;
         const r = base.getBoundingClientRect();
-        let dx = t.clientX - (r.left + r.width/2);
-        let dy = t.clientY - (r.top + r.height/2);
-        const dist = Math.hypot(dx, dy);
-        if(dist > 40) { dx = (dx/dist)*40; dy = (dy/dist)*40; }
-        stick.style.transform = `translate(${dx}px, ${dy}px)`;
-        joyVec.x = dx / 40; joyVec.y = dy / 40;
+        let dx = t.clientX-(r.left+r.width/2);
+        let dy = t.clientY-(r.top+r.height/2);
+        const dist = Math.hypot(dx,dy);
+
+        if(dist>40) {
+          dx = dx/dist*40;
+          dy = dy/dist*40;
+        }
+
+        stick.style.transform = `translate(${dx}px,${dy}px)`;
+        joyVec.x = dx/40;
+        joyVec.y = dy/40;
       };
 
-      base.addEventListener('touchstart', e => { joyActive = true; moveJoy(e); }, {passive: false});
-      base.addEventListener('touchmove', moveJoy, {passive: false});
-      base.addEventListener('touchend', () => { joyActive = false; stick.style.transform = `translate(0,0)`; joyVec = {x:0, y:0}; });
+      base.addEventListener('touchstart',e => {
+        joyActive = true;
+        moveJoy(e);
+      },{passive:false});
+
+      base.addEventListener('touchmove',moveJoy,{passive:false});
+
+      base.addEventListener('touchend',() => {
+        joyActive = false;
+        stick.style.transform = 'translate(0,0)';
+        joyVec = {x:0,y:0};
+      });
 
       document.getElementById('btn-action').onclick = interact;
     }
@@ -242,8 +337,9 @@
     function interact() {
       if(isInsideInterior) {
         let nearMarker = null;
+
         interiorMarkers.forEach(m => {
-          if(player.position.distanceTo(m.position) < 6) nearMarker = m;
+          if(player.position.distanceTo(m.position)<6) nearMarker = m;
         });
 
         if(nearMarker) {
@@ -254,38 +350,49 @@
         isInsideInterior = false;
         interiorGroup.visible = false;
         cityGroup.visible = true;
-        player.position.set(0, 0, 170);
+        player.position.set(0,0,170);
         document.getElementById('location').textContent = '📍 Улица';
         return;
       }
 
       if(isInPlane) {
         isInPlane = false;
-        player.position.copy(currentCar.position); player.position.y = 0;
-        player.visible = true; currentCar = null;
+        player.position.copy(currentCar.position);
+        player.position.y = 0;
+        player.visible = true;
+        currentCar = null;
         return;
       }
 
       if(isInCar) {
         isInCar = false;
-        player.position.copy(currentCar.position); player.position.y = 0;
-        player.visible = true; currentCar = null;
+        player.position.copy(currentCar.position);
+        player.position.y = 0;
+        player.visible = true;
+        currentCar = null;
         return;
       }
 
-      if(player.position.distanceTo(airplane.position) < 30) {
-        isInPlane = true; currentCar = airplane; player.visible = false;
+      if(player.position.distanceTo(airplane.position)<30) {
+        isInPlane = true;
+        currentCar = airplane;
+        player.visible = false;
         return;
       }
 
       let bldNear = null;
+
       buildings.forEach(b => {
-        if(b.userData && b.userData.name && player.position.distanceTo(b.position) < 35) bldNear = b;
-        if(b.userData && b.userData.isPlot && !b.userData.built && player.position.distanceTo(b.position) < 20) bldNear = b;
+        if(b.userData && b.userData.name &&
+           player.position.distanceTo(b.position)<35) bldNear = b;
+
+        if(b.userData && b.userData.isPlot &&
+           !b.userData.built &&
+           player.position.distanceTo(b.position)<20) bldNear = b;
       });
 
       if(bldNear) {
-        if (bldNear.userData.isPlot) {
+        if(bldNear.userData.isPlot) {
           buildOnPlot(bldNear);
         } else {
           enterBuildingInterior(bldNear.userData.name);
@@ -294,212 +401,296 @@
     }
 
     function buildOnPlot(plot) {
-      const choice = prompt("Что строим?\n1 - Бизнес (10 000 ₽)\n2 - Церковь (50 000 ₽)");
-      if(choice === "1" && money >= 10000) {
-        money -= 10000; plot.userData.built = true;
-        plot.material.color.setHex(0x8b4513); plot.position.y = 10; plot.scale.set(1, 20, 1);
-        createLabel("Бизнес", plot.position.x, 35, plot.position.z, cityGroup);
-        authority += 10; updateHUD();
-        document.getElementById('money').textContent = money;
-      } else if(choice === "2" && money >= 50000) {
-        money -= 50000; plot.userData.built = true;
-        plot.material.color.setHex(0xffffff); plot.position.y = 15; plot.scale.set(1, 30, 1);
-        createLabel("Церковь", plot.position.x, 35, plot.position.z, cityGroup);
-        authority += 50; updateHUD();
-        document.getElementById('money').textContent = money;
+      const choice = prompt(
+        "Что строим?\n1 - Бизнес (10 000 ₽)\n2 - Церковь (50 000 ₽)"
+      );
+
+      if(choice==="1" && money>=10000) {
+        money-=10000;
+        plot.userData.built=true;
+        plot.material.color.setHex(0x8b4513);
+        plot.position.y=10;
+        plot.scale.set(1,20,1);
+        createLabel("Бизнес",plot.position.x,35,plot.position.z,cityGroup);
+        authority+=10;
+        updateHUD();
+        document.getElementById('money').textContent=money;
+      } else if(choice==="2" && money>=50000) {
+        money-=50000;
+        plot.userData.built=true;
+        plot.material.color.setHex(0xffffff);
+        plot.position.y=15;
+        plot.scale.set(1,30,1);
+        createLabel("Церковь",plot.position.x,35,plot.position.z,cityGroup);
+        authority+=50;
+        updateHUD();
+        document.getElementById('money').textContent=money;
       }
     }
 
     function handleInteriorAction(action) {
-      if(action === "enroll") {
-        if(rank === "Мирянин") {
-          if(confirm("Поступить в Семинарию?")) { rank = "Семинарист"; updateHUD(); }
-        } else if(rank === "Семинарист" && !clergyType) {
-          const choice = prompt("Выберите путь:\n1 - Белое\n2 - Черное");
-          if(choice === "1") { clergyType = "white"; rank = "Семинарист (Белый)"; updateHUD(); }
-          else if(choice === "2") { clergyType = "black"; rank = "Семинарист (Черный)"; updateHUD(); }
+      if(action==="enroll") {
+        if(rank==="Мирянин") {
+          if(confirm("Поступить в Семинарию?")) {
+            rank="Семинарист";
+            updateHUD();
+          }
+        } else if(rank==="Семинарист" && !clergyType) {
+          const choice=prompt("Выберите путь:\n1 - Белое\n2 - Черное");
+          if(choice==="1") {
+            clergyType="white";
+            rank="Семинарист (Белый)";
+            updateHUD();
+          } else if(choice==="2") {
+            clergyType="black";
+            rank="Семинарист (Черный)";
+            updateHUD();
+          }
         }
-      }
-      else if(action === "ordain_self") {
-        if(rank === "Семинарист (Белый)") {
-          if(confirm("Епископ рукополагает вас в Дьякона?")) { rank = "Дьякон"; updateHUD(); }
-        } else if(rank === "Дьякон") {
-          if(confirm("Епископ рукополагает вас в Иерея?")) { rank = "Иерей"; playerParish = "Церковь Брендова"; updateHUD(); showToast("Вам выделен приход!"); }
-        } else if(rank === "Семинарист (Черный)") {
-          if(confirm("Епископ рукополагает вас в Иеромонаха?")) { rank = "Иеромонах"; updateHUD(); }
-        } else if(rank === "Иеромонах") {
-          if(confirm("Собор Епископов избирает вас Епископом?")) { rank = "Епископ"; updateHUD(); }
-        } else if(rank === "Епископ") {
+      } else if(action==="ordain_self") {
+        if(rank==="Семинарист (Белый)") {
+          if(confirm("Епископ рукополагает вас в Дьякона?")) {
+            rank="Дьякон";
+            updateHUD();
+          }
+        } else if(rank==="Дьякон") {
+          if(confirm("Епископ рукополагает вас в Иерея?")) {
+            rank="Иерей";
+            playerParish="Церковь Брендова";
+            updateHUD();
+            showToast("Вам выделен приход!");
+          }
+        } else if(rank==="Семинарист (Черный)") {
+          if(confirm("Епископ рукополагает вас в Иеромонаха?")) {
+            rank="Иеромонах";
+            updateHUD();
+          }
+        } else if(rank==="Иеромонах") {
+          if(confirm("Собор Епископов избирает вас Епископом?")) {
+            rank="Епископ";
+            updateHUD();
+          }
+        } else if(rank==="Епископ") {
           if(confirm("Вы хотите стать Патриархом? (Требуется Синод)")) {
-            if(authority > 80) { rank = "Патриарх"; updateHUD(); showToast("☦️ Вы избраны Патриархом!"); }
-            else showToast("Мало авторитета для Патриарха.");
+            if(authority>80) {
+              rank="Патриарх";
+              updateHUD();
+              showToast("☦️ Вы избраны Патриархом!");
+            } else {
+              showToast("Мало авторитета для Патриарха.");
+            }
           }
         }
-      }
-      else if(action === "liturgy") {
-        if(rank.includes("Иерей") || rank.includes("Иеромонах") || rank.includes("Епископ")) {
+      } else if(action==="liturgy") {
+        if(rank.includes("Иерей") || rank.includes("Иеромонах") ||
+           rank.includes("Епископ")) {
           showToast("☦️ Литургия совершена. +5000 ₽, +10 авторитета");
-          money += 5000; authority += 10; updateHUD();
-        } else showToast("Вы не имеете сана.");
-      }
-      else if(action === "synod_vote") {
-        if(rank === "Епископ" || rank === "Митрополит") {
+          money+=5000;
+          authority+=10;
+          updateHUD();
+        } else {
+          showToast("Вы не имеете сана.");
+        }
+      } else if(action==="synod_vote") {
+        if(rank==="Епископ" || rank==="Митрополит") {
           if(confirm("Голосовать за Патриарха?")) {
-             if(authority > 80) { rank = "Патриарх"; updateHUD(); showToast("☦️ Вы избраны Патриархом!"); }
-             else showToast("Мало авторитета (" + authority + "/80)");
+            if(authority>80) {
+              rank="Патриарх";
+              updateHUD();
+              showToast("☦️ Вы избраны Патриархом!");
+            } else {
+              showToast("Мало авторитета ("+authority+"/80)");
+            }
           }
-        } else showToast("Вы не Епископ.");
-      }
-      else if(action === "m_elec") {
+        } else {
+          showToast("Вы не Епископ.");
+        }
+      } else if(action==="m_elec") {
         if(confirm("Баллотироваться в Мэры?")) {
-          if(authority > 20) { showToast("🏛️ Вы избраны Мэром!"); authority += 30; updateHUD(); }
-          else showToast("Мало авторитета.");
+          if(authority>20) {
+            showToast("🏛️ Вы избраны Мэром!");
+            authority+=30;
+            updateHUD();
+          } else {
+            showToast("Мало авторитета.");
+          }
         }
-      }
-      else if(action === "p_elec") {
+      } else if(action==="p_elec") {
         if(confirm("Баллотироваться в Президенты?")) {
-          if(authority > 50) { showToast("🌍 Вы избраны Президентом!"); authority += 100; updateHUD(); }
-          else showToast("Мало авторитета.");
+          if(authority>50) {
+            showToast("🌍 Вы избраны Президентом!");
+            authority+=100;
+            updateHUD();
+          } else {
+            showToast("Мало авторитета.");
+          }
         }
-      }
-      else if(action === "decree") {
-        if(confirm("Издать указ?")) { showToast("📜 Указ издан! +20 авторитета"); authority += 20; updateHUD(); }
+      } else if(action==="decree") {
+        if(confirm("Издать указ?")) {
+          showToast("📜 Указ издан! +20 авторитета");
+          authority+=20;
+          updateHUD();
+        }
       }
     }
 
     function enterBuildingInterior(name) {
-      isInsideInterior = true;
-      currentBuilding = name;
-      cityGroup.visible = false;
-      interiorGroup.visible = true;
-      while(interiorGroup.children.length > 0) interiorGroup.remove(interiorGroup.children[0]);
-      interiorMarkers = [];
-      player.position.set(0, 0, 0);
+      isInsideInterior=true;
+      currentBuilding=name;
+      cityGroup.visible=false;
+      interiorGroup.visible=true;
 
-      const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshLambertMaterial({ color: 0xdeb887 }));
-      floor.rotation.x = -Math.PI / 2; interiorGroup.add(floor);
-
-      if(name === "Семинария") {
-        addInteriorMarker("enroll", "Поступить", 0, -10, 0xffff00);
-      }
-      else if(name === "Церковь" || name === "Кафедральный Собор") {
-        addInteriorMarker("ordain_self", "Рукоположение (Престол)", 0, -10, 0xffd700);
-        addInteriorMarker("liturgy", "Служить Литургию", 5, -10, 0x00ff00);
-      }
-      else if(name === "Мэрия" || name === "Мэрия Столицы") {
-        addInteriorMarker("m_elec", "Выборы Мэра", 0, -10, 0x1e3a8a);
-        addInteriorMarker("decree", "Издать указ", 5, -10, 0x800080);
-      }
-      else if(name === "Правительство") {
-        addInteriorMarker("p_elec", "Выборы Президента", 0, -10, 0x7c1d1d);
-        addInteriorMarker("decree", "Издать указ", 5, -10, 0x800080);
-      }
-      else if(name === "Синод") {
-        addInteriorMarker("synod_vote", "Избрать Патриарха", 0, -10, 0x800080);
+      while(interiorGroup.children.length>0) {
+        interiorGroup.remove(interiorGroup.children[0]);
       }
 
-      document.getElementById('location').textContent = `📍 ${name}`;
+      interiorMarkers=[];
+      player.position.set(0,0,0);
+
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(40,40),
+        new THREE.MeshLambertMaterial({color:0xdeb887})
+      );
+      floor.rotation.x=-Math.PI/2;
+      interiorGroup.add(floor);
+
+      if(name==="Семинария") {
+        addInteriorMarker("enroll","Поступить",0,-10,0xffff00);
+      } else if(name==="Церковь" || name==="Кафедральный Собор") {
+        addInteriorMarker("ordain_self","Рукоположение (Престол)",0,-10,0xffd700);
+        addInteriorMarker("liturgy","Служить Литургию",5,-10,0x00ff00);
+      } else if(name==="Мэрия" || name==="Мэрия Столицы") {
+        addInteriorMarker("m_elec","Выборы Мэра",0,-10,0x1e3a8a);
+        addInteriorMarker("decree","Издать указ",5,-10,0x800080);
+      } else if(name==="Правительство") {
+        addInteriorMarker("p_elec","Выборы Президента",0,-10,0x7c1d1d);
+        addInteriorMarker("decree","Издать указ",5,-10,0x800080);
+      } else if(name==="Синод") {
+        addInteriorMarker("synod_vote","Избрать Патриарха",0,-10,0x800080);
+      }
+
+      document.getElementById('location').textContent=`📍 ${name}`;
     }
 
-    function addInteriorMarker(action, label, x, z, color) {
-      const marker = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 0.5, 16), new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.7 }));
-      marker.position.set(x, 0.3, z);
-      marker.userData = { action: action };
+    function addInteriorMarker(action,label,x,z,color) {
+      const marker = new THREE.Mesh(
+        new THREE.CylinderGeometry(2,2,0.5,16),
+        new THREE.MeshBasicMaterial({
+          color:color,transparent:true,opacity:0.7
+        })
+      );
+      marker.position.set(x,0.3,z);
+      marker.userData={action:action};
       interiorGroup.add(marker);
       interiorMarkers.push(marker);
-      createLabel(label, x, 4, z, interiorGroup);
+      createLabel(label,x,4,z,interiorGroup);
     }
 
     function updateHUD() {
-      document.getElementById('status-hud').style.display = 'block';
-      document.getElementById('status-text').textContent = rank;
-      document.getElementById('auth-hud').style.display = 'block';
-      document.getElementById('auth').textContent = authority;
+      document.getElementById('status-hud').style.display='block';
+      document.getElementById('status-text').textContent=rank;
+      document.getElementById('auth-hud').style.display='block';
+      document.getElementById('auth').textContent=authority;
     }
 
     function animate() {
       requestAnimationFrame(animate);
-      const delta = clock.getDelta();
+      const delta=clock.getDelta();
 
       if(isInsideInterior) {
-        camera.position.set(0, 15, 20);
-        camera.lookAt(0, 0, -10);
+        camera.position.set(0,15,20);
+        camera.lookAt(0,0,-10);
 
-        let mx = 0, mz = 0;
-        if(keys['w'] || keys['arrowup']) mz -= 1;
-        if(keys['s'] || keys['arrowdown']) mz += 1;
-        if(keys['a'] || keys['arrowleft']) mx -= 1;
-        if(keys['d'] || keys['arrowright']) mx += 1;
-        if(joyActive) { mx = joyVec.x; mz = joyVec.y; }
+        let mx=0,mz=0;
+        if(keys['w'] || keys['arrowup']) mz-=1;
+        if(keys['s'] || keys['arrowdown']) mz+=1;
+        if(keys['a'] || keys['arrowleft']) mx-=1;
+        if(keys['d'] || keys['arrowright']) mx+=1;
+        if(joyActive) { mx=joyVec.x; mz=joyVec.y; }
 
-        player.position.x += mx * 20 * delta;
-        player.position.z += mz * 20 * delta;
+        player.position.x+=mx*20*delta;
+        player.position.z+=mz*20*delta;
 
-        renderer.render(scene, camera);
+        renderer.render(scene,camera);
         return;
       }
 
-      let speed = isInPlane ? 120 : (isInCar ? 60 : 25);
-      let mx = 0, mz = 0;
+      let speed=isInPlane?120:(isInCar?60:25);
+      let mx=0,mz=0;
 
-      if(keys['w'] || keys['arrowup']) mz -= 1;
-      if(keys['s'] || keys['arrowdown']) mz += 1;
-      if(keys['a'] || keys['arrowleft']) mx -= 1;
-      if(keys['d'] || keys['arrowright']) mx += 1;
+      if(keys['w'] || keys['arrowup']) mz-=1;
+      if(keys['s'] || keys['arrowdown']) mz+=1;
+      if(keys['a'] || keys['arrowleft']) mx-=1;
+      if(keys['d'] || keys['arrowright']) mx+=1;
 
       if(joyActive) {
-        mx = joyVec.x;
-        mz = joyVec.y;
-        if(mz < -0.1) speed = Math.abs(speed);
-        else if(mz > 0.1) speed = -Math.abs(speed);
-        else speed = 0;
-        player.rotation.y -= mx * 3 * delta;
+        mx=joyVec.x;
+        mz=joyVec.y;
+        if(mz < -0.1) speed=Math.abs(speed);
+        else if(mz > 0.1) speed=-Math.abs(speed);
+        else speed=0;
+        player.rotation.y-=mx*3*delta;
       }
 
-      if(mz !== 0 || (joyActive && mx !== 0)) {
-        const nextX = player.position.x + Math.sin(player.rotation.y) * speed * delta;
-        const nextZ = player.position.z + Math.cos(player.rotation.y) * speed * delta;
+      if(mz!==0 || (joyActive && mx!==0)) {
+        const nextX=player.position.x+
+          Math.sin(player.rotation.y)*speed*delta;
+        const nextZ=player.position.z+
+          Math.cos(player.rotation.y)*speed*delta;
 
         if(isInPlane && currentCar) {
-          currentCar.position.x = nextX;
-          currentCar.position.z = nextZ;
-          if (nextX < -900 && currentCity === "brandov") {
+          currentCar.position.x=nextX;
+          currentCar.position.z=nextZ;
+
+          if(nextX < -900 && currentCity==="brandov") {
             showToast("✈️ Вы прилетели в Столицу!");
             buildCity("capital");
-            isInPlane = false; player.visible = true; currentCar = null;
-            player.position.set(0, 0, 20);
-          } else if (nextX > 900 && currentCity === "capital") {
+            isInPlane=false;
+            player.visible=true;
+            currentCar=null;
+            player.position.set(0,0,20);
+          } else if(nextX > 900 && currentCity==="capital") {
             showToast("✈️ Вы прилетели в Брендов!");
             buildCity("brandov");
-            isInPlane = false; player.visible = true; currentCar = null;
-            player.position.set(0, 0, 20);
+            isInPlane=false;
+            player.visible=true;
+            currentCar=null;
+            player.position.set(0,0,20);
           }
         } else {
-          player.position.x = nextX; player.position.z = nextZ;
+          player.position.x=nextX;
+          player.position.z=nextZ;
         }
       }
 
-      const camOff = new THREE.Vector3(0, isInPlane ? 30 : (isInCar ? 10 : 8), isInPlane ? 50 : (isInCar ? 20 : 18));
-      camOff.applyAxisAngle(new THREE.Vector3(0,1,0), player.rotation.y);
-      const targetPos = (isInPlane || isInCar) && currentCar ? currentCar.position : player.position;
-      camera.position.lerp(targetPos.clone().add(camOff), 0.1);
-      camera.lookAt(targetPos.x, targetPos.y + 3, targetPos.z);
+      const camOff=new THREE.Vector3(
+        0,isInPlane?30:(isInCar?10:8),
+        isInPlane?50:(isInCar?20:18)
+      );
+      camOff.applyAxisAngle(new THREE.Vector3(0,1,0),player.rotation.y);
 
-      renderer.render(scene, camera);
+      const targetPos=(isInPlane || isInCar) && currentCar
+        ? currentCar.position
+        : player.position;
+
+      camera.position.lerp(targetPos.clone().add(camOff),0.1);
+      camera.lookAt(targetPos.x,targetPos.y+3,targetPos.z);
+
+      renderer.render(scene,camera);
     }
 
     function showToast(msg) {
-      const t = document.createElement('div');
-      t.className = 'toast'; t.textContent = msg;
+      const t=document.createElement('div');
+      t.className='toast';
+      t.textContent=msg;
       document.getElementById('toast-container').appendChild(t);
-      setTimeout(() => t.remove(), 4000);
+      setTimeout(()=>t.remove(),4000);
     }
 
-    document.getElementById('btn-new').onclick = startGame;
+    document.getElementById('btn-new').onclick=startGame;
   </script>
 
-  <!-- Дополнительные игровые модули БРЕНДОВ ГОРОД -->
-
+  <!-- Дополнительные игровые модули -->
   <script src="js/empire.js"></script>
   <script src="js/professions.js"></script>
   <script src="js/property.js"></script>
@@ -525,5 +716,7 @@
   <script src="js/world_events.js"></script>
   <script src="js/church.js"></script>
 
+  <!-- Аварийное восстановление запуска 3D -->
+  <script src="js/boot_recovery.js"></script>
 </body>
 </html>
