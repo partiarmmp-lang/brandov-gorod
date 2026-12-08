@@ -47,6 +47,7 @@
     return list[Math.floor(Math.random() * list.length)];
   }
 
+  // Совместимая с Three.js r128 модель жителя.
   function makeCharacter(name, role) {
     const npc = new THREE.Group();
 
@@ -60,8 +61,9 @@
       roughness: 0.9
     });
 
+    // Вместо отсутствующей CapsuleGeometry используем CylinderGeometry.
     const body = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.43, 0.9, 4, 8),
+      new THREE.CylinderGeometry(0.38, 0.43, 1.35, 8),
       clothes
     );
 
@@ -119,8 +121,10 @@
   }
 
   function isSafePosition(x, z) {
-    if (Math.abs(x) > CONFIG.worldLimit ||
-        Math.abs(z) > CONFIG.worldLimit) {
+    if (
+      Math.abs(x) > CONFIG.worldLimit ||
+      Math.abs(z) > CONFIG.worldLimit
+    ) {
       return false;
     }
 
@@ -129,13 +133,15 @@
         if (!building || !building.position) continue;
         if (building.userData && building.userData.isPlot) continue;
 
-        const width = building.geometry &&
+        const width =
+          building.geometry &&
           building.geometry.parameters &&
           building.geometry.parameters.width
             ? building.geometry.parameters.width * building.scale.x
             : 10;
 
-        const depth = building.geometry &&
+        const depth =
+          building.geometry &&
           building.geometry.parameters &&
           building.geometry.parameters.depth
             ? building.geometry.parameters.depth * building.scale.z
@@ -221,24 +227,35 @@
   function createPopulation() {
     if (!cityGroup) return;
 
-    removePopulation();
+    try {
+      removePopulation();
 
-    populationGroup = new THREE.Group();
+      populationGroup = new THREE.Group();
 
-    for (let i = 0; i < CONFIG.population; i++) {
-      createCitizen(i);
+      for (let i = 0; i < CONFIG.population; i++) {
+        createCitizen(i);
+      }
+
+      cityGroup.add(populationGroup);
+
+      lastCity = currentCity || 'unknown';
+
+      console.log(
+        'BrandovNPC: создано жителей:',
+        population.length,
+        'город:',
+        lastCity
+      );
+
+      updatePopulationPanel();
+    } catch (error) {
+      console.error(
+        'BrandovNPC: ошибка создания жителей. Город продолжает запускаться.',
+        error
+      );
+
+      removePopulation();
     }
-
-    cityGroup.add(populationGroup);
-
-    lastCity = currentCity || 'unknown';
-
-    console.log(
-      'BrandovNPC: создано жителей:',
-      population.length,
-      'город:',
-      lastCity
-    );
   }
 
   function avoidOtherPeople(npc, direction) {
@@ -249,24 +266,35 @@
 
       const distance = npc.position.distanceTo(other.position);
 
-      if (distance > 0.01 && distance < CONFIG.personalSpace) {
+      if (
+        distance > 0.01 &&
+        distance < CONFIG.personalSpace
+      ) {
         const away = npc.position.clone().sub(other.position);
         away.y = 0;
 
         if (away.lengthSq() > 0.001) {
           away.normalize();
-          result.add(away.multiplyScalar(
-            (CONFIG.personalSpace - distance) * 0.5
-          ));
+
+          result.add(
+            away.multiplyScalar(
+              (CONFIG.personalSpace - distance) * 0.5
+            )
+          );
         }
       }
     }
 
-    return result.normalize();
+    if (result.lengthSq() > 0.001) {
+      result.normalize();
+    }
+
+    return result;
   }
 
-  function updateCitizen(npc, delta, time) {
+  function updateCitizen(npc, delta) {
     const data = npc.userData.walking;
+
     if (!data) return;
 
     data.phase += delta * data.speed * 4;
@@ -287,8 +315,13 @@
       return;
     }
 
-    if (typeof player !== 'undefined' && player &&
-        !isInsideInterior && !isInCar && !isInPlane) {
+    if (
+      typeof player !== 'undefined' &&
+      player &&
+      !isInsideInterior &&
+      !isInCar &&
+      !isInPlane
+    ) {
       const distance = npc.position.distanceTo(player.position);
 
       if (distance < CONFIG.detectionDistance) {
@@ -303,7 +336,10 @@
             direction.multiplyScalar(data.speed * 1.2 * delta)
           );
 
-          npc.rotation.y = Math.atan2(direction.x, direction.z);
+          npc.rotation.y = Math.atan2(
+            direction.x,
+            direction.z
+          );
 
           data.state = 'avoiding';
           return;
@@ -354,15 +390,15 @@
   function update(delta) {
     if (!population.length || !populationGroup) return;
 
-    const time = performance.now() / 1000;
-
     for (const npc of population) {
-      updateCitizen(npc, delta, time);
+      updateCitizen(npc, delta);
     }
   }
 
   function createPopulationPanel() {
-    if (document.getElementById('brandov-population-panel')) return;
+    if (document.getElementById('brandov-population-panel')) {
+      return;
+    }
 
     const panel = document.createElement('div');
 
@@ -387,7 +423,9 @@
   }
 
   function updatePopulationPanel() {
-    const panel = document.getElementById('brandov-population-panel');
+    const panel = document.getElementById(
+      'brandov-population-panel'
+    );
 
     if (!panel) return;
 
@@ -407,7 +445,13 @@
 
     buildCity = function (cityName) {
       originalBuildCity(cityName);
-      createPopulation();
+
+      try {
+        createPopulation();
+      } catch (error) {
+        console.error('BrandovNPC: ошибка после создания города:', error);
+      }
+
       updatePopulationPanel();
     };
 
@@ -418,24 +462,38 @@
     function loop(now) {
       requestAnimationFrame(loop);
 
-      const delta = Math.min((now - previous) / 1000, 0.05);
+      const delta = Math.min(
+        (now - previous) / 1000,
+        0.05
+      );
+
       previous = now;
 
-      update(delta);
+      try {
+        update(delta);
+      } catch (error) {
+        console.error('BrandovNPC: ошибка обновления жителей:', error);
+      }
     }
 
     requestAnimationFrame(loop);
 
     installed = true;
+
+    console.log('BrandovNPC: система жителей подключена.');
   }
 
   window.BrandovNPC = {
     install,
+
     update,
+
     rebuild: createPopulation,
+
     getPopulation: function () {
       return population.length;
     },
+
     getCitizens: function () {
       return population.map(npc => ({
         name: npc.userData.name,
@@ -445,21 +503,32 @@
         state: npc.userData.walking.state
       }));
     },
+
     getConfig: function () {
       return Object.assign({}, CONFIG);
     },
+
     setPopulation: function (amount) {
       amount = Math.floor(Number(amount));
 
-      if (!Number.isFinite(amount) || amount < 0 || amount > 200) {
+      if (
+        !Number.isFinite(amount) ||
+        amount < 0 ||
+        amount > 200
+      ) {
         return false;
       }
 
       CONFIG.population = amount;
-      createPopulation();
-      updatePopulationPanel();
 
-      return true;
+      try {
+        createPopulation();
+        updatePopulationPanel();
+        return true;
+      } catch (error) {
+        console.error('BrandovNPC: не удалось изменить население:', error);
+        return false;
+      }
     }
   };
 
