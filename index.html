@@ -19,9 +19,9 @@
     h1 { font-size:clamp(36px,8vw,70px); color:#ffcc00; text-shadow:4px 4px 0 #000; margin-bottom:10px; }
     .menu-btn { padding:16px 60px; font-size:20px; font-weight:bold; background:#ffcc00; color:#000; border:none; border-radius:12px; cursor:pointer; }
     #mobile-controls { position:absolute; inset:0; pointer-events:none; z-index:50; }
-    .joystick-container { position:absolute; bottom:30px; left:30px; width:120px; height:120px; pointer-events:auto; }
-    .joystick-base { width:100%; height:100%; background:rgba(255,255,255,.15); border:2px solid rgba(255,255,255,.4); border-radius:50%; position:relative; display:flex; align-items:center; justify-content:center; }
-    .joystick-stick { width:50px; height:50px; background:rgba(255,204,0,.9); border-radius:50%; position:absolute; }
+    .joystick-container { position:absolute; bottom:30px; left:30px; width:120px; height:120px; pointer-events:auto; touch-action:none; user-select:none; -webkit-user-select:none; }
+    .joystick-base { width:100%; height:100%; background:rgba(255,255,255,.15); border:2px solid rgba(255,255,255,.4); border-radius:50%; position:relative; display:flex; align-items:center; justify-content:center; touch-action:none; }
+    .joystick-stick { width:50px; height:50px; background:rgba(255,204,0,.9); border-radius:50%; position:absolute; pointer-events:none; }
     .btn { position:absolute; border-radius:50%; color:white; font-weight:bold; border:3px solid rgba(255,255,255,.5); pointer-events:auto; display:flex; align-items:center; justify-content:center; }
     #btn-action { bottom:40px; right:120px; width:70px; height:70px; background:rgba(76,175,80,.8); font-size:24px; }
     #btn-shoot { bottom:40px; right:30px; width:80px; height:80px; background:rgba(255,68,68,.8); font-size:32px; }
@@ -286,10 +286,11 @@
       scene.add(player);
     }
 
+    // Исправленное мобильное управление
     function setupControls() {
       document.addEventListener('keydown',e => {
         keys[e.key.toLowerCase()] = true;
-        if(e.key === 'e') interact();
+        if(e.key.toLowerCase() === 'e') interact();
       });
 
       document.addEventListener('keyup',e => {
@@ -299,39 +300,65 @@
       const stick = document.getElementById('stick');
       const base = document.querySelector('.joystick-base');
 
-      const moveJoy = e => {
-        if(!joyActive) return;
-        e.preventDefault();
-        const t = e.touches ? e.touches[0] : e;
-        const r = base.getBoundingClientRect();
-        let dx = t.clientX-(r.left+r.width/2);
-        let dy = t.clientY-(r.top+r.height/2);
-        const dist = Math.hypot(dx,dy);
+      if(stick && base) {
+        let activePointerId = null;
 
-        if(dist>40) {
-          dx = dx/dist*40;
-          dy = dy/dist*40;
-        }
+        const resetJoystick = () => {
+          joyActive = false;
+          joyVec = {x:0,y:0};
+          stick.style.transform = 'translate(0px,0px)';
+          activePointerId = null;
+        };
 
-        stick.style.transform = `translate(${dx}px,${dy}px)`;
-        joyVec.x = dx/40;
-        joyVec.y = dy/40;
-      };
+        const moveJoystick = e => {
+          if(activePointerId !== e.pointerId) return;
+          e.preventDefault();
 
-      base.addEventListener('touchstart',e => {
-        joyActive = true;
-        moveJoy(e);
-      },{passive:false});
+          const r = base.getBoundingClientRect();
+          let dx = e.clientX - (r.left + r.width / 2);
+          let dy = e.clientY - (r.top + r.height / 2);
 
-      base.addEventListener('touchmove',moveJoy,{passive:false});
+          const radius = (Math.min(r.width,r.height) - 50) / 2;
+          const dist = Math.hypot(dx,dy);
 
-      base.addEventListener('touchend',() => {
-        joyActive = false;
-        stick.style.transform = 'translate(0,0)';
-        joyVec = {x:0,y:0};
-      });
+          if(dist > radius) {
+            dx = dx / dist * radius;
+            dy = dy / dist * radius;
+          }
 
-      document.getElementById('btn-action').onclick = interact;
+          stick.style.transform = `translate(${dx}px,${dy}px)`;
+          joyVec.x = dx / radius;
+          joyVec.y = dy / radius;
+        };
+
+        base.addEventListener('pointerdown',e => {
+          if(activePointerId !== null) return;
+          e.preventDefault();
+
+          activePointerId = e.pointerId;
+          joyActive = true;
+
+          try {
+            base.setPointerCapture(e.pointerId);
+          } catch(error) {}
+
+          moveJoystick(e);
+        });
+
+        base.addEventListener('pointermove',moveJoystick);
+
+        const releaseJoystick = e => {
+          if(activePointerId !== e.pointerId) return;
+          resetJoystick();
+        };
+
+        base.addEventListener('pointerup',releaseJoystick);
+        base.addEventListener('pointercancel',releaseJoystick);
+        base.addEventListener('lostpointercapture',releaseJoystick);
+      }
+
+      const actionButton = document.getElementById('btn-action');
+      if(actionButton) actionButton.onclick = interact;
     }
 
     function interact() {
@@ -618,18 +645,26 @@
       let speed=isInPlane?120:(isInCar?60:25);
       let mx=0,mz=0;
 
-      if(keys['w'] || keys['arrowup']) mz-=1;
-      if(keys['s'] || keys['arrowdown']) mz+=1;
-      if(keys['a'] || keys['arrowleft']) mx-=1;
-      if(keys['d'] || keys['arrowright']) mx+=1;
+      if(keys['w'] || keys['arrowup']) mz=-1;
+      if(keys['s'] || keys['arrowdown']) mz=1;
+      if(keys['a'] || keys['arrowleft']) mx=-1;
+      if(keys['d'] || keys['arrowright']) mx=1;
 
       if(joyActive) {
-        mx=joyVec.x;
-        mz=joyVec.y;
-        if(mz < -0.1) speed=Math.abs(speed);
-        else if(mz > 0.1) speed=-Math.abs(speed);
-        else speed=0;
-        player.rotation.y-=mx*3*delta;
+        // Верх стика — вперёд, низ — назад.
+        const forward = -joyVec.y;
+
+        // Маленькая мёртвая зона убирает дрожание около центра.
+        mz = Math.abs(forward) < 0.08 ? 0 : forward;
+        mx = Math.abs(joyVec.x) < 0.08 ? 0 : joyVec.x;
+
+        // Поворот: вправо — направо, влево — налево.
+        if(mx !== 0) {
+          player.rotation.y += mx * 2.5 * delta;
+        }
+
+        // Аналоговая скорость зависит от отклонения стика.
+        speed = Math.abs(speed) * mz;
       }
 
       if(mz!==0 || (joyActive && mx!==0)) {
