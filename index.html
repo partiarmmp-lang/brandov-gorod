@@ -283,10 +283,11 @@
       player.add(pHead);
 
       player.position.set(0,0,20);
+      // Модель скрыта: камера работает от первого лица.
+      player.visible = false;
       scene.add(player);
     }
 
-    // Исправленное мобильное управление
     function setupControls() {
       document.addEventListener('keydown',e => {
         keys[e.key.toLowerCase()] = true;
@@ -386,7 +387,7 @@
         isInPlane = false;
         player.position.copy(currentCar.position);
         player.position.y = 0;
-        player.visible = true;
+        player.visible = false;
         currentCar = null;
         return;
       }
@@ -395,7 +396,7 @@
         isInCar = false;
         player.position.copy(currentCar.position);
         player.position.y = 0;
-        player.visible = true;
+        player.visible = false;
         currentCar = null;
         return;
       }
@@ -573,6 +574,8 @@
 
       interiorMarkers=[];
       player.position.set(0,0,0);
+      // В интерьере вход ориентирован к маркерам, расположенным по -Z.
+      player.rotation.y = Math.PI;
 
       const floor = new THREE.Mesh(
         new THREE.PlaneGeometry(40,40),
@@ -620,98 +623,107 @@
       document.getElementById('auth').textContent=authority;
     }
 
+    // Управление от первого лица: стик вверх/вниз двигает,
+    // влево/вправо поворачивает направление взгляда.
     function animate() {
       requestAnimationFrame(animate);
-      const delta=clock.getDelta();
+      const delta = Math.min(clock.getDelta(), 0.05);
 
-      if(isInsideInterior) {
-        camera.position.set(0,15,20);
-        camera.lookAt(0,0,-10);
+      let forward = 0;
+      let turn = 0;
 
-        let mx=0,mz=0;
-        if(keys['w'] || keys['arrowup']) mz-=1;
-        if(keys['s'] || keys['arrowdown']) mz+=1;
-        if(keys['a'] || keys['arrowleft']) mx-=1;
-        if(keys['d'] || keys['arrowright']) mx+=1;
-        if(joyActive) { mx=joyVec.x; mz=joyVec.y; }
+      if (keys['w'] || keys['arrowup']) forward += 1;
+      if (keys['s'] || keys['arrowdown']) forward -= 1;
+      if (keys['a'] || keys['arrowleft']) turn -= 1;
+      if (keys['d'] || keys['arrowright']) turn += 1;
 
-        player.position.x+=mx*20*delta;
-        player.position.z+=mz*20*delta;
+      if (joyActive) {
+        forward = -joyVec.y;
+        turn = joyVec.x;
+      }
 
-        renderer.render(scene,camera);
+      if (Math.abs(forward) < 0.08) forward = 0;
+      if (Math.abs(turn) < 0.08) turn = 0;
+
+      if (isInsideInterior) {
+        player.rotation.y += turn * 2.4 * delta;
+
+        if (forward !== 0) {
+          const moveSpeed = 20 * forward * delta;
+          player.position.x += Math.sin(player.rotation.y) * moveSpeed;
+          player.position.z += Math.cos(player.rotation.y) * moveSpeed;
+        }
+
+        const eyeY = player.position.y + 2.35;
+        camera.position.set(player.position.x, eyeY, player.position.z);
+        camera.lookAt(
+          player.position.x + Math.sin(player.rotation.y) * 10,
+          eyeY,
+          player.position.z + Math.cos(player.rotation.y) * 10
+        );
+
+        renderer.render(scene, camera);
         return;
       }
 
-      let speed=isInPlane?120:(isInCar?60:25);
-      let mx=0,mz=0;
+      const speed = isInPlane ? 120 : (isInCar ? 60 : 25);
+      const turnSpeed = isInPlane ? 0.8 : (isInCar ? 1.5 : 2.4);
 
-      if(keys['w'] || keys['arrowup']) mz=-1;
-      if(keys['s'] || keys['arrowdown']) mz=1;
-      if(keys['a'] || keys['arrowleft']) mx=-1;
-      if(keys['d'] || keys['arrowright']) mx=1;
-
-      if(joyActive) {
-        // Верх стика — вперёд, низ — назад.
-        const forward = -joyVec.y;
-
-        // Маленькая мёртвая зона убирает дрожание около центра.
-        mz = Math.abs(forward) < 0.08 ? 0 : forward;
-        mx = Math.abs(joyVec.x) < 0.08 ? 0 : joyVec.x;
-
-        // Поворот: вправо — направо, влево — налево.
-        if(mx !== 0) {
-          player.rotation.y += mx * 2.5 * delta;
-        }
-
-        // Аналоговая скорость зависит от отклонения стика.
-        speed = Math.abs(speed) * mz;
+      if (turn !== 0) {
+        player.rotation.y += turn * turnSpeed * delta;
       }
 
-      if(mz!==0 || (joyActive && mx!==0)) {
-        const nextX=player.position.x+
-          Math.sin(player.rotation.y)*speed*delta;
-        const nextZ=player.position.z+
-          Math.cos(player.rotation.y)*speed*delta;
+      if (forward !== 0) {
+        const distance = speed * forward * delta;
+        const nextX = player.position.x + Math.sin(player.rotation.y) * distance;
+        const nextZ = player.position.z + Math.cos(player.rotation.y) * distance;
 
-        if(isInPlane && currentCar) {
-          currentCar.position.x=nextX;
-          currentCar.position.z=nextZ;
+        if (isInPlane && currentCar) {
+          currentCar.position.x = nextX;
+          currentCar.position.z = nextZ;
 
-          if(nextX < -900 && currentCity==="brandov") {
+          if (nextX < -900 && currentCity === "brandov") {
             showToast("✈️ Вы прилетели в Столицу!");
             buildCity("capital");
-            isInPlane=false;
-            player.visible=true;
-            currentCar=null;
-            player.position.set(0,0,20);
-          } else if(nextX > 900 && currentCity==="capital") {
+            isInPlane = false;
+            player.visible = false;
+            currentCar = null;
+            player.position.set(0, 0, 20);
+          } else if (nextX > 900 && currentCity === "capital") {
             showToast("✈️ Вы прилетели в Брендов!");
             buildCity("brandov");
-            isInPlane=false;
-            player.visible=true;
-            currentCar=null;
-            player.position.set(0,0,20);
+            isInPlane = false;
+            player.visible = false;
+            currentCar = null;
+            player.position.set(0, 0, 20);
           }
         } else {
-          player.position.x=nextX;
-          player.position.z=nextZ;
+          player.position.x = nextX;
+          player.position.z = nextZ;
         }
       }
 
-      const camOff=new THREE.Vector3(
-        0,isInPlane?30:(isInCar?10:8),
-        isInPlane?50:(isInCar?20:18)
-      );
-      camOff.applyAxisAngle(new THREE.Vector3(0,1,0),player.rotation.y);
+      if (isInPlane || isInCar) {
+        const camOff = new THREE.Vector3(
+          0, isInPlane ? 30 : 10,
+          isInPlane ? 50 : 20
+        );
+        camOff.applyAxisAngle(new THREE.Vector3(0, 1, 0), player.rotation.y);
 
-      const targetPos=(isInPlane || isInCar) && currentCar
-        ? currentCar.position
-        : player.position;
+        const targetPos = currentCar ? currentCar.position : player.position;
+        camera.position.lerp(targetPos.clone().add(camOff), 0.1);
+        camera.lookAt(targetPos.x, targetPos.y + 3, targetPos.z);
+      } else {
+        const eyeY = player.position.y + 2.35;
+        camera.position.set(player.position.x, eyeY, player.position.z);
+        camera.lookAt(
+          player.position.x + Math.sin(player.rotation.y) * 10,
+          eyeY,
+          player.position.z + Math.cos(player.rotation.y) * 10
+        );
+      }
 
-      camera.position.lerp(targetPos.clone().add(camOff),0.1);
-      camera.lookAt(targetPos.x,targetPos.y+3,targetPos.z);
-
-      renderer.render(scene,camera);
+      renderer.render(scene, camera);
     }
 
     function showToast(msg) {
