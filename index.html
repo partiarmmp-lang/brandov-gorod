@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -8,7 +9,7 @@
     * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',Arial,sans-serif; user-select:none; -webkit-user-select:none; }
     body { background:#000; overflow:hidden; color:#fff; touch-action: none; }
     #canvas-container { position:absolute; top:0; left:0; width:100vw; height:100vh; z-index:1; }
-    
+
     #hud { position:absolute; top:15px; left:15px; display:flex; flex-direction:column; gap:6px; z-index:10; pointer-events:none; }
     .hud-item { background: rgba(15, 15, 20, 0.8); padding: 8px 15px; border-radius: 10px; font-size: 14px; font-weight: bold; border-left: 3px solid #ffcc00; }
     #wanted-hud { display:none; border-left-color: #ff0000; color: #ff0000; }
@@ -24,7 +25,7 @@
     .joystick-container { position: absolute; bottom: 30px; left: 30px; width: 120px; height: 120px; pointer-events: auto; }
     .joystick-base { width: 100%; height: 100%; background: rgba(255, 255, 255, 0.15); border: 2px solid rgba(255, 255, 255, 0.4); border-radius: 50%; position: relative; display: flex; align-items: center; justify-content: center; }
     .joystick-stick { width: 50px; height: 50px; background: rgba(255, 204, 0, 0.9); border-radius: 50%; position: absolute; }
-    
+
     .btn { position: absolute; border-radius: 50%; color: white; font-weight: bold; border: 3px solid rgba(255, 255, 255, 0.5); pointer-events: auto; display: flex; align-items: center; justify-content: center; }
     #btn-action { bottom: 40px; right: 120px; width: 70px; height: 70px; background: rgba(76, 175, 80, 0.8); font-size: 24px; }
     #btn-shoot { bottom: 40px; right: 30px; width: 80px; height: 80px; background: rgba(255, 68, 68, 0.8); font-size: 32px; }
@@ -39,7 +40,7 @@
 <body>
   <div id="game">
     <div id="canvas-container"></div>
-    
+
     <div id="hud">
       <div class="hud-item">💵 <span id="money">100000</span> ₽</div>
       <div class="hud-item" id="auth-hud">⭐ Авторитет: <span id="auth">0</span></div>
@@ -55,7 +56,7 @@
     </div>
 
     <div id="toast-container"></div>
-    
+
     <div id="mobile-controls">
       <div class="joystick-container">
         <div class="joystick-base"><div class="joystick-stick" id="stick"></div></div>
@@ -75,7 +76,7 @@
     let isInCar = false, currentCar = null, isInPlane = false;
     let velY = 0, isGrounded = true, isInsideInterior = false;
     let currentCity = "brandov";
-    
+
     // Прогресс
     let money = 100000, rank = "Мирянин", clergyType = "", authority = 0;
     let playerParish = null;
@@ -86,7 +87,7 @@
       scene = new THREE.Scene();
       scene.background = new THREE.Color(0x87CEEB);
       scene.fog = new THREE.Fog(0x87CEEB, 50, 800);
-      
+
       camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
       renderer = new THREE.WebGLRenderer({ antialias: true });
       renderer.setSize(window.innerWidth, window.innerHeight);
@@ -106,7 +107,7 @@
       buildCity("brandov");
       createPlayer();
       setupControls();
-      
+
       clock = new THREE.Clock();
       animate();
     }
@@ -217,7 +218,7 @@
 
       const stick = document.getElementById('stick');
       const base = document.querySelector('.joystick-base');
-      
+
       const moveJoy = (e) => {
         if(!joyActive) return;
         e.preventDefault();
@@ -228,7 +229,7 @@
         const dist = Math.hypot(dx, dy);
         if(dist > 40) { dx = (dx/dist)*40; dy = (dy/dist)*40; }
         stick.style.transform = `translate(${dx}px, ${dy}px)`;
-        joyVec.x = dx / 40; joyVec.y = dy / 40; 
+        joyVec.x = dx / 40; joyVec.y = dy / 40;
       };
 
       base.addEventListener('touchstart', e => { joyActive = true; moveJoy(e); }, {passive: false});
@@ -253,7 +254,7 @@
         isInsideInterior = false;
         interiorGroup.visible = false;
         cityGroup.visible = true;
-        player.position.set(0, 0, 170); 
+        player.position.set(0, 0, 170);
         document.getElementById('location').textContent = '📍 Улица';
         return;
       }
@@ -329,7 +330,7 @@
         } else if(rank === "Иеромонах") {
           if(confirm("Собор Епископов избирает вас Епископом?")) { rank = "Епископ"; updateHUD(); }
         } else if(rank === "Епископ") {
-          if(confirm("Вы хотите стать Патриархом? (Требуется Синод)")) { 
+          if(confirm("Вы хотите стать Патриархом? (Требуется Синод)")) {
             if(authority > 80) { rank = "Патриарх"; updateHUD(); showToast("☦️ Вы избраны Патриархом!"); }
             else showToast("Мало авторитета для Патриарха.");
           }
@@ -373,14 +374,14 @@
       interiorGroup.visible = true;
       while(interiorGroup.children.length > 0) interiorGroup.remove(interiorGroup.children[0]);
       interiorMarkers = [];
-      player.position.set(0, 0, 0); 
+      player.position.set(0, 0, 0);
 
       const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshLambertMaterial({ color: 0xdeb887 }));
       floor.rotation.x = -Math.PI / 2; interiorGroup.add(floor);
 
       if(name === "Семинария") {
         addInteriorMarker("enroll", "Поступить", 0, -10, 0xffff00);
-      } 
+      }
       else if(name === "Церковь" || name === "Кафедральный Собор") {
         addInteriorMarker("ordain_self", "Рукоположение (Престол)", 0, -10, 0xffd700);
         addInteriorMarker("liturgy", "Служить Литургию", 5, -10, 0x00ff00);
@@ -423,7 +424,7 @@
       if(isInsideInterior) {
         camera.position.set(0, 15, 20);
         camera.lookAt(0, 0, -10);
-        
+
         let mx = 0, mz = 0;
         if(keys['w'] || keys['arrowup']) mz -= 1;
         if(keys['s'] || keys['arrowdown']) mz += 1;
@@ -440,25 +441,25 @@
 
       let speed = isInPlane ? 120 : (isInCar ? 60 : 25);
       let mx = 0, mz = 0;
-      
+
       if(keys['w'] || keys['arrowup']) mz -= 1;
       if(keys['s'] || keys['arrowdown']) mz += 1;
       if(keys['a'] || keys['arrowleft']) mx -= 1;
       if(keys['d'] || keys['arrowright']) mx += 1;
-      
+
       if(joyActive) {
-        mx = joyVec.x; 
+        mx = joyVec.x;
         mz = joyVec.y;
-        if(mz < -0.1) speed = Math.abs(speed); 
-        else if(mz > 0.1) speed = -Math.abs(speed); 
-        else speed = 0; 
-        player.rotation.y -= mx * 3 * delta; 
+        if(mz < -0.1) speed = Math.abs(speed);
+        else if(mz > 0.1) speed = -Math.abs(speed);
+        else speed = 0;
+        player.rotation.y -= mx * 3 * delta;
       }
 
       if(mz !== 0 || (joyActive && mx !== 0)) {
         const nextX = player.position.x + Math.sin(player.rotation.y) * speed * delta;
         const nextZ = player.position.z + Math.cos(player.rotation.y) * speed * delta;
-        
+
         if(isInPlane && currentCar) {
           currentCar.position.x = nextX;
           currentCar.position.z = nextZ;
@@ -496,5 +497,33 @@
 
     document.getElementById('btn-new').onclick = startGame;
   </script>
+
+  <!-- Дополнительные игровые модули БРЕНДОВ ГОРОД -->
+
+  <script src="js/empire.js"></script>
+  <script src="js/professions.js"></script>
+  <script src="js/property.js"></script>
+  <script src="js/garage.js"></script>
+  <script src="js/business.js"></script>
+  <script src="js/government.js"></script>
+
+  <script src="js/driving.js"></script>
+  <script src="js/environment.js"></script>
+  <script src="js/infrastructure.js"></script>
+  <script src="js/npc_ai.js"></script>
+  <script src="js/advanced_graphics.js"></script>
+  <script src="js/traffic_ai.js"></script>
+  <script src="js/physics.js"></script>
+
+  <script src="js/npc_life.js"></script>
+  <script src="js/interaction.js"></script>
+  <script src="js/combat.js"></script>
+  <script src="js/missions_world.js"></script>
+  <script src="js/interiors_plus.js"></script>
+
+  <script src="js/transport_plus.js"></script>
+  <script src="js/world_events.js"></script>
+  <script src="js/church.js"></script>
+
 </body>
 </html>
