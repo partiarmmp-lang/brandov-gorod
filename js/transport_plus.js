@@ -11,25 +11,40 @@
         fuelConsumption: 0.035,
         serviceInterval: 1000,
         repairCost: 1200,
-        fuelPrice: 8
+        fuelPrice: 8,
+        ownershipTransferCost: 500,
+        maxHistory: 30
     };
 
     let state = {
         vehicles: {},
-        selectedVehicle: null
+        selectedVehicle: null,
+        ownership: {},
+        ownershipHistory: []
     };
 
     let panel = null;
     let installed = false;
     let lastPosition = null;
     let lastUpdate = 0;
+    let lastFuelWarning = 0;
 
     function load() {
         try {
-            const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+            const saved = JSON.parse(
+                localStorage.getItem(STORAGE_KEY)
+            );
 
             if (saved && typeof saved === 'object') {
-                state = { ...state, ...saved };
+                state = {
+                    ...state,
+                    ...saved,
+                    vehicles: saved.vehicles || {},
+                    ownership: saved.ownership || {},
+                    ownershipHistory: Array.isArray(saved.ownershipHistory)
+                        ? saved.ownershipHistory
+                        : []
+                };
             }
         } catch (error) {
             console.warn('Transport save error:', error);
@@ -37,7 +52,18 @@
     }
 
     function save() {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        try {
+            localStorage.setItem(
+                STORAGE_KEY,
+                JSON.stringify(state)
+            );
+
+            return true;
+        } catch (error) {
+            console.warn('Transport save error:', error);
+            notify('Не удалось сохранить данные транспорта.');
+            return false;
+        }
     }
 
     function notify(message) {
@@ -46,12 +72,17 @@
         }
     }
 
+    function moneyFormat(value) {
+        return Math.round(value).toLocaleString('ru-RU') + ' ₽';
+    }
+
     function getWallet() {
         if (
             window.BrandovProfessions &&
-            typeof BrandovProfessions.getState === 'function'
+            typeof window.BrandovProfessions.getState === 'function'
         ) {
-            return Number(BrandovProfessions.getState().wallet) || 0;
+            const data = window.BrandovProfessions.getState();
+            return Number(data.wallet) || 0;
         }
 
         return 0;
@@ -60,7 +91,7 @@
     function charge(amount) {
         if (
             !window.BrandovProfessions ||
-            typeof BrandovProfessions.addMoney !== 'function'
+            typeof window.BrandovProfessions.addMoney !== 'function'
         ) {
             notify('Кошелёк персонажа недоступен.');
             return false;
@@ -71,18 +102,8 @@
             return false;
         }
 
-        BrandovProfessions.addMoney(-amount);
+        window.BrandovProfessions.addMoney(-amount);
         return true;
-    }
-
-    function vehicleKey(vehicle, index) {
-        if (vehicle && vehicle.uuid) return vehicle.uuid;
-
-        if (vehicle && vehicle.userData && vehicle.userData.garageId) {
-            return String(vehicle.userData.garageId);
-        }
-
-        return 'vehicle_' + index;
     }
 
     function getVehicleList() {
@@ -91,6 +112,24 @@
         }
 
         return [];
+    }
+
+    function vehicleKey(vehicle, index) {
+        if (!vehicle) return 'unknown_vehicle';
+
+        if (vehicle.uuid) return vehicle.uuid;
+
+        if (vehicle.userData) {
+            if (!vehicle.userData.transportId) {
+                vehicle.userData.transportId =
+                    'world_vehicle_' +
+                    Math.random().toString(36).slice(2, 11);
+            }
+
+            return String(vehicle.userData.transportId);
+        }
+
+        return 'vehicle_' + index;
     }
 
     function getVehicleData(vehicle, index) {
@@ -122,15 +161,160 @@
         return null;
     }
 
+    function getCurrentVehicleIndex(vehicle) {
+        return getVehicleList().indexOf(vehicle);
+    }
+
     function getCurrentVehicleData() {
         const vehicle = getCurrentVehicle();
 
         if (!vehicle) return null;
 
-        const list = getVehicleList();
-        const index = list.indexOf(vehicle);
+        return getVehicleData(
+            vehicle,
+            Math.max(0, getCurrentVehicleIndex(vehicle))
+        );
+    }
 
-        return getVehicleData(vehicle, Math.max(0, index));
+    function getPlayerName() {
+        if (
+            window.BrandovProfessions &&
+            typeof window.BrandovProfessions.getState === 'function'
+        ) {
+            const data = window.BrandovProfessions.getState();
+
+            if (data && data.nickname) {
+                return String(data.nickname);
+            }
+        }
+
+        return 'Игрок';
+    }
+
+    function getOwnership(vehicle) {
+        if (!vehicle) return null;
+
+        const index = getCurrentVehicleIndex(vehicle);
+        const key = vehicleKey(vehicle, Math.max(0, index));
+
+        if (!state.ownership[key]) {
+            state.ownership[key] = {
+                owner: 'Не установлен',
+                ownerType: 'unknown',
+                registeredAt: null
+            };
+        }
+
+        return state.ownership[key];
+    }
+
+    function addHistory(vehicle, action, oldOwner, newOwner) {
+        const index = getCurrentVehicleIndex(vehicle);
+        const key = vehicleKey(vehicle, Math.max(0, index));
+
+        state.ownershipHistory.unshift({
+            vehicleId: key,
+            action,
+            oldOwner: oldOwner || 'Не установлен',
+            newOwner: newOwner || 'Не установлен',
+            date: new Date().toISOString()
+        });
+
+        if (state.ownershipHistory.length > CONFIG.maxHistory) {
+            state.ownershipHistory.length = CONFIG.maxHistory;
+        }
+    }
+
+    function registerCurrentVehicle() {
+        const vehicle = getCurrentVehicle();
+
+        if (!vehicle) {
+            notify('Сначала сядьте в автомобиль.');
+            return false;
+        }
+
+        const ownership = getOwnership(vehicle);
+
+        if (ownership.owner === getPlayerName()) {
+            notify('Этот автомобиль уже зарегистрирован на вас.');
+            return false;
+        }
+
+        if (
+            ownership.owner !== 'Не установлен' &&
+            ownership.owner !== 'Игрок'
+        ) {
+            notify('У автомобиля уже есть владелец.');
+            return false;
+        }
+
+        const oldOwner = ownership.owner;
+
+        ownership.owner = getPlayerName();
+        ownership.ownerType = 'player';
+        ownership.registeredAt = new Date().toISOString();
+
+        addHistory(
+            vehicle,
+            'Регистрация',
+            oldOwner,
+            ownership.owner
+        );
+
+        save();
+        render();
+
+        notify('Автомобиль зарегистрирован на ваше имя.');
+
+        return true;
+    }
+
+    function transferCurrentVehicle(newOwner) {
+        const vehicle = getCurrentVehicle();
+
+        if (!vehicle) {
+            notify('Сначала сядьте в автомобиль.');
+            return false;
+        }
+
+        const name = String(newOwner || '').trim();
+
+        if (!name) {
+            notify('Укажите имя нового владельца.');
+            return false;
+        }
+
+        const ownership = getOwnership(vehicle);
+
+        if (ownership.owner !== getPlayerName()) {
+            notify('Вы не являетесь владельцем этого автомобиля.');
+            return false;
+        }
+
+        if (name === getPlayerName()) {
+            notify('Этот автомобиль уже зарегистрирован на вас.');
+            return false;
+        }
+
+        const oldOwner = ownership.owner;
+
+        ownership.owner = name;
+        ownership.ownerType = 'player';
+        ownership.registeredAt = new Date().toISOString();
+
+        addHistory(
+            vehicle,
+            'Передача владельца',
+            oldOwner,
+            name
+        );
+
+        save();
+        render();
+
+        notify('Автомобиль передан: ' + name);
+
+        return true;
     }
 
     function refuel(amount = 25) {
@@ -142,7 +326,7 @@
         }
 
         const fuelToAdd = Math.min(
-            Math.max(0, amount),
+            Math.max(0, Number(amount) || 0),
             CONFIG.fuelCapacity - data.fuel
         );
 
@@ -151,7 +335,9 @@
             return false;
         }
 
-        const cost = Math.ceil(fuelToAdd * CONFIG.fuelPrice);
+        const cost = Math.ceil(
+            fuelToAdd * CONFIG.fuelPrice
+        );
 
         if (!charge(cost)) return false;
 
@@ -179,7 +365,8 @@
         }
 
         const cost = Math.ceil(
-            CONFIG.repairCost * (100 - data.condition) / 100
+            CONFIG.repairCost *
+            (100 - data.condition) / 100
         );
 
         if (!charge(cost)) return false;
@@ -203,9 +390,18 @@
         }
 
         const upgrades = {
-            engine: { name: 'Улучшенный двигатель', cost: 12000 },
-            brakes: { name: 'Улучшенные тормоза', cost: 7000 },
-            suspension: { name: 'Улучшенная подвеска', cost: 9000 }
+            engine: {
+                name: 'Улучшенный двигатель',
+                cost: 12000
+            },
+            brakes: {
+                name: 'Улучшенные тормоза',
+                cost: 7000
+            },
+            suspension: {
+                name: 'Улучшенная подвеска',
+                cost: 9000
+            }
         };
 
         const item = upgrades[type];
@@ -221,11 +417,19 @@
 
         data.upgrades.push(type);
 
-        if (type === 'engine' && typeof BrandovDriving !== 'undefined') {
+        if (
+            type === 'engine' &&
+            typeof BrandovDriving !== 'undefined'
+        ) {
             const config = BrandovDriving.getConfig();
 
-            if (config && typeof BrandovDriving.setMaxSpeed === 'function') {
-                BrandovDriving.setMaxSpeed(config.maxSpeed * 1.1);
+            if (
+                config &&
+                typeof BrandovDriving.setMaxSpeed === 'function'
+            ) {
+                BrandovDriving.setMaxSpeed(
+                    config.maxSpeed * 1.1
+                );
             }
         }
 
@@ -245,13 +449,10 @@
             return;
         }
 
-        const now = performance.now();
-
         if (!lastPosition) {
             lastPosition = {
                 x: vehicle.position.x,
-                z: vehicle.position.z,
-                time: now
+                z: vehicle.position.z
             };
 
             return;
@@ -265,16 +466,18 @@
         if (distance > 100) {
             lastPosition = {
                 x: vehicle.position.x,
-                z: vehicle.position.z,
-                time: now
+                z: vehicle.position.z
             };
 
             return;
         }
 
-        const list = getVehicleList();
-        const index = list.indexOf(vehicle);
-        const data = getVehicleData(vehicle, Math.max(0, index));
+        const index = getCurrentVehicleIndex(vehicle);
+
+        const data = getVehicleData(
+            vehicle,
+            Math.max(0, index)
+        );
 
         data.totalDistance += distance;
         data.mileage += distance;
@@ -285,7 +488,11 @@
                 data.fuel - distance * CONFIG.fuelConsumption
             );
 
-            if (data.fuel <= 0) {
+            if (
+                data.fuel <= 0 &&
+                performance.now() - lastFuelWarning > 10000
+            ) {
+                lastFuelWarning = performance.now();
                 notify('Топливо закончилось.');
             }
         }
@@ -298,16 +505,30 @@
 
             data.mileage = 0;
 
-            notify('Автомобилю требуется техническое обслуживание.');
+            notify(
+                'Автомобилю требуется техническое обслуживание.'
+            );
         }
 
         lastPosition = {
             x: vehicle.position.x,
-            z: vehicle.position.z,
-            time: now
+            z: vehicle.position.z
         };
 
         save();
+    }
+
+    function getHistoryForCurrentVehicle() {
+        const vehicle = getCurrentVehicle();
+
+        if (!vehicle) return [];
+
+        const index = getCurrentVehicleIndex(vehicle);
+        const key = vehicleKey(vehicle, Math.max(0, index));
+
+        return state.ownershipHistory.filter(
+            item => item.vehicleId === key
+        );
     }
 
     function createPanel() {
@@ -318,11 +539,12 @@
 
         panel.style.cssText = `
             position:fixed;
-            inset:10% 7%;
+            inset:7% 5%;
             z-index:10002;
             display:none;
             overflow:auto;
             padding:20px;
+            box-sizing:border-box;
             color:#fff;
             background:rgba(13,19,29,.98);
             border:1px solid #536174;
@@ -334,90 +556,298 @@
         document.body.appendChild(panel);
     }
 
+    function createButton(id, label) {
+        const button = document.createElement('button');
+
+        button.id = id;
+        button.type = 'button';
+        button.textContent = label;
+
+        button.style.cssText = `
+            padding:10px 13px;
+            margin:5px 5px 5px 0;
+            border:0;
+            border-radius:7px;
+            background:#d8b45d;
+            color:#172033;
+            font-weight:bold;
+            cursor:pointer;
+        `;
+
+        return button;
+    }
+
     function render() {
         if (!panel || panel.style.display === 'none') return;
 
-        const data = getCurrentVehicleData();
+        panel.replaceChildren();
 
-        panel.innerHTML = `
-            <div style="display:flex;justify-content:space-between;align-items:center">
-                <div>
-                    <h2 style="margin:0">АВТОСЕРВИС</h2>
-                    <div style="color:#b8c5d5;margin-top:5px">
-                        Обслуживание транспорта
-                    </div>
-                </div>
-                <button id="transport-close"
-                    style="padding:9px 13px;border:0;border-radius:7px">
-                    Закрыть
-                </button>
-            </div>
+        const header = document.createElement('div');
 
-            ${data ? `
-                <div style="padding:14px;margin:15px 0;background:#243145;border-radius:10px">
-                    <b>Топливо:</b> ${data.fuel.toFixed(1)} / 100
-                    <br><br>
-                    <b>Состояние:</b> ${data.condition.toFixed(0)}%
-                    <br><br>
-                    <b>Пробег:</b> ${Math.floor(data.totalDistance)} м
-                    <br><br>
-                    <b>Установленные улучшения:</b>
-                    ${data.upgrades.length ? data.upgrades.join(', ') : 'Нет'}
-                </div>
-
-                <h3>Обслуживание</h3>
-
-                <button id="transport-fuel"
-                    style="padding:10px;margin:5px;border:0;border-radius:7px">
-                    Заправить на 25 л
-                </button>
-
-                <button id="transport-repair"
-                    style="padding:10px;margin:5px;border:0;border-radius:7px">
-                    Ремонтировать
-                </button>
-
-                <h3>Улучшения</h3>
-
-                <button data-upgrade="engine">Двигатель — 12 000 ₽</button>
-                <button data-upgrade="brakes">Тормоза — 7 000 ₽</button>
-                <button data-upgrade="suspension">Подвеска — 9 000 ₽</button>
-            ` : `
-                <div style="padding:20px;background:#243145;border-radius:10px">
-                    Для обслуживания необходимо находиться в автомобиле.
-                </div>
-            `}
+        header.style.cssText = `
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            gap:10px;
         `;
 
-        panel.querySelector('#transport-close')
-            .addEventListener('click', close);
+        const title = document.createElement('h2');
+        title.textContent = 'АВТОСЕРВИС И ТРАНСПОРТ';
 
-        if (!data) return;
+        const closeButton = createButton(
+            'transport-close',
+            'Закрыть'
+        );
 
-        panel.querySelector('#transport-fuel')
-            .addEventListener('click', () => refuel(25));
+        closeButton.addEventListener('click', close);
 
-        panel.querySelector('#transport-repair')
-            .addEventListener('click', repair);
+        header.append(title, closeButton);
+        panel.appendChild(header);
 
-        panel.querySelectorAll('[data-upgrade]').forEach(button => {
-            button.style.cssText =
-                'padding:9px;margin:5px;border:0;border-radius:7px';
+        const data = getCurrentVehicleData();
 
-            button.addEventListener('click', () => {
-                upgrade(button.dataset.upgrade);
+        if (!data) {
+            const message = document.createElement('div');
+
+            message.style.cssText = `
+                padding:20px;
+                margin-top:15px;
+                background:#243145;
+                border-radius:10px;
+            `;
+
+            message.textContent =
+                'Для обслуживания необходимо находиться в автомобиле.';
+
+            panel.appendChild(message);
+            return;
+        }
+
+        const vehicle = getCurrentVehicle();
+        const ownership = getOwnership(vehicle);
+
+        const details = document.createElement('div');
+
+        details.style.cssText = `
+            padding:14px;
+            margin:15px 0;
+            background:#243145;
+            border-radius:10px;
+            line-height:1.9;
+        `;
+
+        details.innerHTML = `
+            <b>Топливо:</b> ${data.fuel.toFixed(1)} / 100
+            <br>
+            <b>Состояние:</b> ${data.condition.toFixed(0)}%
+            <br>
+            <b>Пробег:</b> ${Math.floor(data.totalDistance)} м
+            <br>
+            <b>Владелец:</b>
+            ${escapeHTML(ownership.owner)}
+            <br>
+            <b>Улучшения:</b>
+            ${data.upgrades.length
+                ? escapeHTML(data.upgrades.join(', '))
+                : 'Нет'}
+        `;
+
+        panel.appendChild(details);
+
+        const serviceTitle = document.createElement('h3');
+        serviceTitle.textContent = 'Обслуживание';
+
+        panel.appendChild(serviceTitle);
+
+        const fuelButton = createButton(
+            'transport-fuel',
+            'Заправить на 25 л'
+        );
+
+        fuelButton.addEventListener(
+            'click',
+            () => refuel(25)
+        );
+
+        const repairButton = createButton(
+            'transport-repair',
+            'Ремонтировать'
+        );
+
+        repairButton.addEventListener('click', repair);
+
+        panel.append(fuelButton, repairButton);
+
+        const upgradeTitle = document.createElement('h3');
+        upgradeTitle.textContent = 'Улучшения';
+
+        panel.appendChild(upgradeTitle);
+
+        const engineButton = createButton(
+            'transport-engine',
+            'Двигатель — 12 000 ₽'
+        );
+
+        engineButton.addEventListener(
+            'click',
+            () => upgrade('engine')
+        );
+
+        const brakesButton = createButton(
+            'transport-brakes',
+            'Тормоза — 7 000 ₽'
+        );
+
+        brakesButton.addEventListener(
+            'click',
+            () => upgrade('brakes')
+        );
+
+        const suspensionButton = createButton(
+            'transport-suspension',
+            'Подвеска — 9 000 ₽'
+        );
+
+        suspensionButton.addEventListener(
+            'click',
+            () => upgrade('suspension')
+        );
+
+        panel.append(
+            engineButton,
+            brakesButton,
+            suspensionButton
+        );
+
+        const ownershipTitle = document.createElement('h3');
+        ownershipTitle.textContent = 'Регистрация и владение';
+
+        panel.appendChild(ownershipTitle);
+
+        if (ownership.owner === 'Не установлен' ||
+            ownership.owner === 'Игрок') {
+
+            const registerButton = createButton(
+                'transport-register',
+                'Зарегистрировать на себя'
+            );
+
+            registerButton.addEventListener(
+                'click',
+                registerCurrentVehicle
+            );
+
+            panel.appendChild(registerButton);
+        } else if (ownership.owner === getPlayerName()) {
+            const transferInput = document.createElement('input');
+
+            transferInput.id = 'transport-new-owner';
+            transferInput.placeholder = 'Имя нового владельца';
+
+            transferInput.style.cssText = `
+                display:block;
+                width:100%;
+                max-width:320px;
+                box-sizing:border-box;
+                padding:11px;
+                margin:8px 0;
+                border-radius:7px;
+                border:1px solid #64748b;
+                background:#172033;
+                color:white;
+            `;
+
+            const transferButton = createButton(
+                'transport-transfer',
+                'Передать автомобиль'
+            );
+
+            transferButton.addEventListener('click', () => {
+                const input = panel.querySelector(
+                    '#transport-new-owner'
+                );
+
+                transferCurrentVehicle(input?.value);
             });
+
+            panel.append(transferInput, transferButton);
+        } else {
+            const ownerMessage = document.createElement('p');
+
+            ownerMessage.textContent =
+                'Автомобиль принадлежит другому владельцу.';
+
+            panel.appendChild(ownerMessage);
+        }
+
+        const historyTitle = document.createElement('h3');
+        historyTitle.textContent = 'История владельцев';
+
+        panel.appendChild(historyTitle);
+
+        const history = getHistoryForCurrentVehicle();
+
+        const historyBox = document.createElement('div');
+
+        historyBox.style.cssText = `
+            padding:12px;
+            background:#1b2739;
+            border-radius:9px;
+            line-height:1.7;
+        `;
+
+        if (!history.length) {
+            historyBox.textContent =
+                'История пока пуста.';
+
+        } else {
+            history.slice(0, 10).forEach(item => {
+                const row = document.createElement('div');
+
+                const date = new Date(item.date);
+
+                row.textContent =
+                    date.toLocaleString('ru-RU') +
+                    ' — ' +
+                    item.action +
+                    ': ' +
+                    item.oldOwner +
+                    ' → ' +
+                    item.newOwner;
+
+                historyBox.appendChild(row);
+            });
+        }
+
+        panel.appendChild(historyBox);
+    }
+
+    function escapeHTML(value) {
+        return String(value).replace(/[&<>"']/g, character => {
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            };
+
+            return map[character];
         });
     }
 
     function open() {
         createPanel();
+
         panel.style.display = 'block';
+
         render();
     }
 
     function close() {
-        if (panel) panel.style.display = 'none';
+        if (panel) {
+            panel.style.display = 'none';
+        }
     }
 
     function loop(timestamp) {
@@ -448,10 +878,18 @@
         install,
         open,
         close,
+
         refuel,
         repair,
         upgrade,
+
+        registerCurrentVehicle,
+        transferCurrentVehicle,
+
         getCurrentVehicleData,
+        getOwnership,
+        getHistoryForCurrentVehicle,
+
         getState: () => JSON.parse(JSON.stringify(state)),
         getConfig: () => ({ ...CONFIG })
     };
