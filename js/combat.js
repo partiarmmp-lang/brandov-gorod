@@ -7,13 +7,19 @@
     const CONFIG = {
         maxHealth: 100,
         maxStamina: 100,
+
         attackDamage: 25,
         attackDistance: 4,
+        attackAngle: Math.PI * 0.65,
         attackCooldown: 0.75,
+
         blockDamageMultiplier: 0.25,
         staminaRecovery: 18,
         attackStaminaCost: 15,
-        blockStaminaCost: 8
+        blockStaminaCost: 8,
+
+        respawnDelay: 4000,
+        defeatedOpacity: 0.45
     };
 
     let installed = false;
@@ -24,6 +30,7 @@
     let defeatedNPCs = 0;
     let hud = null;
     let lastTime = 0;
+    let respawnTimer = null;
 
     function getPlayer() {
         return typeof player !== 'undefined' ? player : null;
@@ -32,9 +39,9 @@
     function getNPCs() {
         if (
             window.BrandovNPC &&
-            typeof BrandovNPC.getCitizens === 'function'
+            typeof window.BrandovNPC.getCitizens === 'function'
         ) {
-            return BrandovNPC.getCitizens() || [];
+            return window.BrandovNPC.getCitizens() || [];
         }
 
         return typeof npcs !== 'undefined' && Array.isArray(npcs)
@@ -45,6 +52,7 @@
     function getDistance(a, b) {
         const dx = a.x - b.x;
         const dz = a.z - b.z;
+
         return Math.sqrt(dx * dx + dz * dz);
     }
 
@@ -68,27 +76,52 @@
             width:190px;
             padding:12px;
             border-radius:10px;
-            background:rgba(10,15,22,.86);
+            background:rgba(10,15,22,.88);
             color:white;
             font:12px Arial,sans-serif;
             pointer-events:none;
+            box-shadow:0 5px 20px rgba(0,0,0,.25);
         `;
 
         hud.innerHTML = `
             <div style="margin-bottom:9px">
                 Здоровье
-                <div style="height:8px;background:#4b2222;border-radius:5px;margin-top:4px">
+                <div style="
+                    height:8px;
+                    background:#4b2222;
+                    border-radius:5px;
+                    margin-top:4px;
+                    overflow:hidden
+                ">
                     <div id="brandov-health-fill"
-                        style="height:100%;width:100%;background:#e05252;border-radius:5px"></div>
+                        style="
+                            height:100%;
+                            width:100%;
+                            background:#e05252;
+                            border-radius:5px
+                        "></div>
                 </div>
             </div>
+
             <div>
                 Выносливость
-                <div style="height:8px;background:#25412c;border-radius:5px;margin-top:4px">
+                <div style="
+                    height:8px;
+                    background:#25412c;
+                    border-radius:5px;
+                    margin-top:4px;
+                    overflow:hidden
+                ">
                     <div id="brandov-stamina-fill"
-                        style="height:100%;width:100%;background:#54bd75;border-radius:5px"></div>
+                        style="
+                            height:100%;
+                            width:100%;
+                            background:#54bd75;
+                            border-radius:5px
+                        "></div>
                 </div>
             </div>
+
             <div id="brandov-combat-status"
                 style="margin-top:8px;color:#c5cfdd">
                 Готов
@@ -101,9 +134,14 @@
     function renderHUD() {
         createHUD();
 
-        const healthFill = document.getElementById('brandov-health-fill');
-        const staminaFill = document.getElementById('brandov-stamina-fill');
-        const status = document.getElementById('brandov-combat-status');
+        const healthFill =
+            document.getElementById('brandov-health-fill');
+
+        const staminaFill =
+            document.getElementById('brandov-stamina-fill');
+
+        const status =
+            document.getElementById('brandov-combat-status');
 
         if (healthFill) {
             healthFill.style.width =
@@ -119,7 +157,7 @@
             status.textContent = blocking
                 ? 'Блокирование'
                 : health <= 0
-                    ? 'Вы потеряли сознание'
+                    ? 'Персонаж без сознания'
                     : 'Готов';
         }
     }
@@ -129,6 +167,34 @@
             (typeof isInCar !== 'undefined' && isInCar) ||
             (typeof isInPlane !== 'undefined' && isInPlane)
         );
+    }
+
+    function isDefeated(npc) {
+        return Boolean(npc?.userData?.defeated);
+    }
+
+    function isInFrontOfPlayer(npc) {
+        const p = getPlayer();
+
+        if (!p || !npc || !npc.position) return false;
+
+        const dx = npc.position.x - p.position.x;
+        const dz = npc.position.z - p.position.z;
+
+        const distance = Math.sqrt(dx * dx + dz * dz);
+
+        if (distance < 0.001) return true;
+
+        // В этой игре направление вперёд задаётся rotation.y.
+        const forwardX = Math.sin(p.rotation.y);
+        const forwardZ = Math.cos(p.rotation.y);
+
+        const dot = (
+            dx / distance * forwardX +
+            dz / distance * forwardZ
+        );
+
+        return dot >= Math.cos(CONFIG.attackAngle / 2);
     }
 
     function findTarget() {
@@ -141,11 +207,14 @@
 
         getNPCs().forEach(npc => {
             if (!npc || !npc.position || !npc.userData) return;
-            if (npc.userData.defeated) return;
+            if (isDefeated(npc)) return;
 
             const d = getDistance(p.position, npc.position);
 
-            if (d < bestDistance) {
+            if (
+                d < bestDistance &&
+                isInFrontOfPlayer(npc)
+            ) {
                 bestDistance = d;
                 target = npc;
             }
@@ -154,16 +223,49 @@
         return target;
     }
 
+    function markDefeated(target) {
+        if (!target || !target.userData) return;
+
+        if (target.userData.defeated) return;
+
+        target.userData.health = 0;
+        target.userData.defeated = true;
+        target.userData.trafficAI = null;
+
+        defeatedNPCs++;
+
+        if (target.traverse) {
+            target.traverse(object => {
+                if (!object.isMesh || !object.material) return;
+
+                if (Array.isArray(object.material)) {
+                    object.material = object.material.map(material => {
+                        const copy = material.clone();
+                        copy.transparent = true;
+                        copy.opacity = CONFIG.defeatedOpacity;
+                        return copy;
+                    });
+                } else {
+                    object.material = object.material.clone();
+                    object.material.transparent = true;
+                    object.material.opacity = CONFIG.defeatedOpacity;
+                }
+            });
+        }
+    }
+
     function attack() {
         const now = performance.now() / 1000;
 
-        if (health <= 0 || isInVehicle()) return;
+        if (health <= 0 || isInVehicle()) return false;
 
-        if (now - lastAttack < CONFIG.attackCooldown) return;
+        if (now - lastAttack < CONFIG.attackCooldown) {
+            return false;
+        }
 
         if (stamina < CONFIG.attackStaminaCost) {
             notify('Недостаточно выносливости.');
-            return;
+            return false;
         }
 
         lastAttack = now;
@@ -172,9 +274,9 @@
         const target = findTarget();
 
         if (!target) {
-            notify('Никого нет в радиусе удара.');
+            notify('Перед вами нет противника в радиусе удара.');
             renderHUD();
-            return;
+            return false;
         }
 
         const data = target.userData;
@@ -183,29 +285,24 @@
             data.health = 100;
         }
 
-        data.health -= CONFIG.attackDamage;
+        data.health = Math.max(
+            0,
+            data.health - CONFIG.attackDamage
+        );
 
         if (data.health <= 0) {
-            data.health = 0;
-            data.defeated = true;
-            defeatedNPCs++;
-
-            target.userData.trafficAI = null;
-
-            target.traverse?.(object => {
-                if (object.isMesh && object.material) {
-                    object.material = object.material.clone();
-                    object.material.transparent = true;
-                    object.material.opacity = 0.45;
-                }
-            });
-
+            markDefeated(target);
             notify('Противник побеждён.');
         } else {
-            notify('Удар нанесён. Осталось здоровья: ' + data.health);
+            notify(
+                'Удар нанесён. Осталось здоровья: ' +
+                data.health
+            );
         }
 
         renderHUD();
+
+        return true;
     }
 
     function setBlocking(value) {
@@ -215,7 +312,7 @@
             return;
         }
 
-        blocking = Boolean(value);
+        blocking = Boolean(value) && stamina > 0;
 
         renderHUD();
     }
@@ -223,7 +320,10 @@
     function takeDamage(amount) {
         if (health <= 0) return 0;
 
-        let damage = Math.max(0, Number(amount) || 0);
+        let damage = Math.max(
+            0,
+            Number(amount) || 0
+        );
 
         if (blocking) {
             damage *= CONFIG.blockDamageMultiplier;
@@ -233,13 +333,18 @@
                 stamina - CONFIG.blockStaminaCost
             );
 
-            if (stamina <= 0) blocking = false;
+            if (stamina <= 0) {
+                blocking = false;
+            }
         }
 
         health = Math.max(0, health - damage);
 
         if (health <= 0) {
+            blocking = false;
             notify('Персонаж потерял сознание.');
+
+            scheduleRespawn();
         }
 
         renderHUD();
@@ -253,23 +358,43 @@
             health + Math.max(0, Number(amount) || 0)
         );
 
+        if (health > 0 && respawnTimer !== null) {
+            clearTimeout(respawnTimer);
+            respawnTimer = null;
+        }
+
         renderHUD();
 
         return health;
     }
 
     function recoverStamina(delta) {
-        if (!blocking) {
+        if (!blocking && health > 0) {
             stamina = Math.min(
                 CONFIG.maxStamina,
                 stamina + CONFIG.staminaRecovery * delta
             );
         }
+    }
 
-        renderHUD();
+    function scheduleRespawn() {
+        if (respawnTimer !== null) return;
+
+        respawnTimer = setTimeout(() => {
+            respawnTimer = null;
+
+            if (health <= 0) {
+                respawn();
+            }
+        }, CONFIG.respawnDelay);
     }
 
     function respawn() {
+        if (respawnTimer !== null) {
+            clearTimeout(respawnTimer);
+            respawnTimer = null;
+        }
+
         health = CONFIG.maxHealth;
         stamina = CONFIG.maxStamina;
         blocking = false;
@@ -277,7 +402,7 @@
         const p = getPlayer();
 
         if (p && p.position) {
-            p.position.y = 0;
+            p.position.set(0, 0, 20);
 
             if (typeof BrandovPhysics !== 'undefined') {
                 BrandovPhysics.reset();
@@ -295,7 +420,9 @@
             event.target &&
             event.target.matches &&
             event.target.matches('input, textarea, select')
-        ) return;
+        ) {
+            return;
+        }
 
         const key = event.key.toLowerCase();
 
@@ -309,10 +436,22 @@
         }
     }
 
-    function update(delta) {
-        if (health <= 0) return;
+    function connectMobileButtons() {
+        const attackButton = document.getElementById('btn-shoot');
 
+        if (
+            attackButton &&
+            attackButton.dataset.brandovCombat !== '1'
+        ) {
+            attackButton.dataset.brandovCombat = '1';
+
+            attackButton.addEventListener('click', attack);
+        }
+    }
+
+    function update(delta) {
         recoverStamina(delta);
+        renderHUD();
     }
 
     function loop(timestamp) {
@@ -328,6 +467,8 @@
 
         update(delta);
 
+        connectMobileButtons();
+
         requestAnimationFrame(loop);
     }
 
@@ -341,6 +482,8 @@
         document.addEventListener('keydown', onKeyDown);
         document.addEventListener('keyup', onKeyUp);
 
+        connectMobileButtons();
+
         requestAnimationFrame(loop);
 
         console.log('Brandov Combat installed');
@@ -352,15 +495,30 @@
         takeDamage,
         heal,
         respawn,
+        setBlocking,
+
+        getTarget: findTarget,
+
         getState: function () {
             return {
                 health,
                 stamina,
                 blocking,
-                defeatedNPCs
+                defeatedNPCs,
+                unconscious: health <= 0
             };
         },
-        getConfig: () => ({ ...CONFIG })
+
+        getConfig: function () {
+            return { ...CONFIG };
+        },
+
+        setAttackDamage: function (value) {
+            CONFIG.attackDamage = Math.max(
+                1,
+                Math.min(100, Number(value) || 25)
+            );
+        }
     };
 
     install();
