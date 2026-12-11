@@ -7,7 +7,9 @@
     const CONFIG = {
         distance: 9,
         key: 'f',
-        scanInterval: 250
+        scanInterval: 180,
+        buildingDistance: 12,
+        objectDistance: 9
     };
 
     let installed = false;
@@ -36,11 +38,60 @@
     }
 
     function getNPCs() {
-        if (window.BrandovNPC && typeof BrandovNPC.getCitizens === 'function') {
-            return BrandovNPC.getCitizens() || [];
+        if (
+            window.BrandovNPC &&
+            typeof window.BrandovNPC.getCitizens === 'function'
+        ) {
+            return window.BrandovNPC.getCitizens() || [];
         }
 
-        return typeof npcs !== 'undefined' && Array.isArray(npcs) ? npcs : [];
+        return typeof npcs !== 'undefined' && Array.isArray(npcs)
+            ? npcs
+            : [];
+    }
+
+    function getWorldPosition(object) {
+        if (
+            object &&
+            typeof THREE !== 'undefined' &&
+            object.getWorldPosition
+        ) {
+            return object.getWorldPosition(new THREE.Vector3());
+        }
+
+        return getPosition(object);
+    }
+
+    function getBuildingDistance(building, playerPosition) {
+        if (
+            !building ||
+            !building.geometry ||
+            typeof THREE === 'undefined'
+        ) {
+            const pos = getWorldPosition(building);
+            return pos ? distance(playerPosition, pos) : Infinity;
+        }
+
+        building.updateMatrixWorld(true);
+
+        const bounds = new THREE.Box3().setFromObject(building);
+
+        if (bounds.isEmpty()) return Infinity;
+
+        const x = Math.max(
+            bounds.min.x,
+            Math.min(bounds.max.x, playerPosition.x)
+        );
+
+        const z = Math.max(
+            bounds.min.z,
+            Math.min(bounds.max.z, playerPosition.z)
+        );
+
+        return Math.sqrt(
+            Math.pow(playerPosition.x - x, 2) +
+            Math.pow(playerPosition.z - z, 2)
+        );
     }
 
     function createHint() {
@@ -57,13 +108,15 @@
             z-index:9997;
             display:none;
             padding:11px 18px;
-            background:rgba(15,20,29,.94);
+            max-width:90%;
+            background:rgba(15,20,29,.95);
             color:white;
             border:1px solid rgba(255,255,255,.2);
             border-radius:10px;
             font:14px Arial,sans-serif;
             text-align:center;
             pointer-events:none;
+            box-shadow:0 5px 20px rgba(0,0,0,.3);
         `;
 
         document.body.appendChild(hint);
@@ -79,49 +132,79 @@
         if (hint) hint.style.display = 'none';
     }
 
+    function addTarget(type, object, name, d, result) {
+        if (!object || !Number.isFinite(d)) return result;
+
+        if (d >= result.distance) return result;
+
+        return {
+            type,
+            object,
+            name,
+            distance: d
+        };
+    }
+
     function findNearest() {
         const p = playerObject();
         const pp = getPosition(p);
 
         if (!pp) return null;
 
-        let result = null;
-        let bestDistance = CONFIG.distance;
+        let result = {
+            type: null,
+            object: null,
+            name: '',
+            distance: CONFIG.distance
+        };
 
+        // Жители.
         getNPCs().forEach((object, index) => {
-            const pos = getPosition(object);
+            if (!object || object.visible === false) return;
+
+            const pos = getWorldPosition(object);
             if (!pos) return;
 
             const d = distance(pp, pos);
 
-            if (d < bestDistance) {
-                bestDistance = d;
-                result = {
-                    type: 'npc',
-                    object,
-                    distance: d,
-                    name: object.userData?.name || object.name || `Житель ${index + 1}`
-                };
-            }
+            const name =
+                object.userData?.name ||
+                object.name ||
+                `Житель ${index + 1}`;
+
+            result = addTarget(
+                'npc',
+                object,
+                name,
+                d,
+                result
+            );
         });
 
+        // Здания: расстояние считается до ближайшей стены,
+        // а не до центральной точки здания.
         getBuildings().forEach((object, index) => {
-            const pos = getPosition(object);
-            if (!pos) return;
+            if (!object || object.visible === false) return;
 
-            const d = distance(pp, pos);
+            const d = getBuildingDistance(object, pp);
 
-            if (d < bestDistance) {
-                bestDistance = d;
-                result = {
-                    type: 'building',
+            const name =
+                object.userData?.name ||
+                object.name ||
+                `Здание ${index + 1}`;
+
+            if (d <= CONFIG.buildingDistance) {
+                result = addTarget(
+                    'building',
                     object,
-                    distance: d,
-                    name: object.userData?.name || object.name || `Здание ${index + 1}`
-                };
+                    name,
+                    d,
+                    result
+                );
             }
         });
 
+        // Объекты, которым разработчики назначили interactable.
         if (
             typeof scene !== 'undefined' &&
             scene &&
@@ -129,25 +212,31 @@
         ) {
             scene.traverse(object => {
                 if (!object.userData?.interactable) return;
-                if (!object.position) return;
+                if (object.visible === false) return;
 
-                const d = distance(pp, object.getWorldPosition
-                    ? object.getWorldPosition(new THREE.Vector3())
-                    : object.position);
+                const pos = getWorldPosition(object);
+                if (!pos) return;
 
-                if (d < bestDistance) {
-                    bestDistance = d;
-                    result = {
-                        type: 'object',
+                const d = distance(pp, pos);
+
+                const name =
+                    object.userData.interactionName ||
+                    object.name ||
+                    'Объект';
+
+                if (d <= CONFIG.objectDistance) {
+                    result = addTarget(
+                        'object',
                         object,
-                        distance: d,
-                        name: object.userData.interactionName || 'Объект'
-                    };
+                        name,
+                        d,
+                        result
+                    );
                 }
             });
         }
 
-        return result;
+        return result.type ? result : null;
     }
 
     function notify(message) {
@@ -157,15 +246,16 @@
         }
 
         showHint(message);
+
         setTimeout(hideHint, 2200);
     }
 
     function interactWithNPC(target) {
         if (
             window.BrandovNPCLife &&
-            typeof BrandovNPCLife.openDialogue === 'function'
+            typeof window.BrandovNPCLife.openDialogue === 'function'
         ) {
-            BrandovNPCLife.openDialogue(target.object);
+            window.BrandovNPCLife.openDialogue(target.object);
             return;
         }
 
@@ -175,14 +265,12 @@
     function interactWithBuilding(target) {
         const object = target.object;
 
-        if (
-            typeof enterBuildingInterior === 'function'
-        ) {
+        if (typeof enterBuildingInterior === 'function') {
             try {
                 enterBuildingInterior(object);
                 return;
             } catch (error) {
-                console.warn('Interior interaction:', error);
+                console.warn('Brandov: ошибка входа в здание', error);
             }
         }
 
@@ -191,7 +279,7 @@
                 interact();
                 return;
             } catch (error) {
-                console.warn('Legacy interaction:', error);
+                console.warn('Brandov: ошибка старого взаимодействия', error);
             }
         }
 
@@ -203,17 +291,29 @@
         const action = object.userData.interactionAction;
 
         if (typeof action === 'function') {
-            action(object);
+            try {
+                action(object);
+            } catch (error) {
+                console.error('Brandov: ошибка действия объекта', error);
+                notify('Не удалось выполнить действие.');
+            }
+
             return;
         }
 
-        notify(object.userData.interactionMessage || 'Вы взаимодействовали с объектом.');
+        notify(
+            object.userData.interactionMessage ||
+            'Вы взаимодействовали с объектом.'
+        );
     }
 
     function interact() {
+        // Обновляем цель непосредственно перед действием.
+        nearest = findNearest();
+
         if (!nearest) {
             notify('Рядом нет объектов для взаимодействия.');
-            return;
+            return false;
         }
 
         if (nearest.type === 'npc') {
@@ -223,6 +323,8 @@
         } else if (nearest.type === 'object') {
             interactWithObject(nearest);
         }
+
+        return true;
     }
 
     function onKeyDown(event) {
@@ -231,10 +333,15 @@
         if (
             event.target &&
             event.target.matches &&
-            event.target.matches('input, textarea, select')
-        ) return;
+            event.target.matches('input,textarea,select')
+        ) {
+            return;
+        }
 
-        if (event.key.toLowerCase() === CONFIG.key) {
+        if (
+            event.key &&
+            event.key.toLowerCase() === CONFIG.key
+        ) {
             interact();
         }
     }
@@ -258,6 +365,28 @@
         );
     }
 
+    function connectMobileButton() {
+        const button = document.getElementById('btn-action');
+
+        if (!button || button.dataset.brandovInteraction === '1') {
+            return;
+        }
+
+        button.dataset.brandovInteraction = '1';
+
+        button.addEventListener('click', function (event) {
+            const target = findNearest();
+
+            // Если рядом есть цель для новой системы,
+            // используем её вместо старого обработчика кнопки.
+            if (target) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                interact();
+            }
+        }, true);
+    }
+
     function loop(timestamp) {
         if (!installed) return;
 
@@ -275,7 +404,10 @@
         installed = true;
 
         createHint();
+
         document.addEventListener('keydown', onKeyDown);
+
+        connectMobileButton();
 
         requestAnimationFrame(loop);
 
@@ -286,8 +418,21 @@
         install,
         interact,
         scan,
-        getNearest: () => nearest,
-        getConfig: () => ({ ...CONFIG })
+
+        getNearest: function () {
+            return nearest;
+        },
+
+        getConfig: function () {
+            return { ...CONFIG };
+        },
+
+        setDistance: function (value) {
+            CONFIG.distance = Math.max(
+                2,
+                Math.min(30, Number(value) || 9)
+            );
+        }
     };
 
     install();
