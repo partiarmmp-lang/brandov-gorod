@@ -9,7 +9,9 @@
     const CONFIG = {
         eventInterval: 180000,
         maxActiveEvents: 3,
-        eventDuration: 300000
+        eventDuration: 300000,
+        updateInterval: 5000,
+        maxHistory: 100
     };
 
     const CATALOG = [
@@ -19,22 +21,8 @@
             description: 'Жители предлагают провести городской праздник.',
             category: 'Общество',
             choices: [
-                {
-                    id: 'support',
-                    title: 'Поддержать праздник',
-                    description: 'Внести личные средства на организацию.',
-                    cost: 1500,
-                    approval: 5,
-                    reward: 800
-                },
-                {
-                    id: 'decline',
-                    title: 'Отказаться от участия',
-                    description: 'Не выделять средства.',
-                    cost: 0,
-                    approval: -1,
-                    reward: 0
-                }
+                { id: 'support', title: 'Поддержать праздник', description: 'Внести средства на организацию.', cost: 1500, approval: 5, reward: 800 },
+                { id: 'decline', title: 'Отказаться от участия', description: 'Не выделять средства.', cost: 0, approval: -1, reward: 0 }
             ]
         },
         {
@@ -43,22 +31,8 @@
             description: 'На одном из участков города требуется ремонт.',
             category: 'Инфраструктура',
             choices: [
-                {
-                    id: 'fund',
-                    title: 'Помочь ремонту',
-                    description: 'Выделить средства на восстановление дороги.',
-                    cost: 2500,
-                    approval: 4,
-                    reward: 1200
-                },
-                {
-                    id: 'wait',
-                    title: 'Отложить ремонт',
-                    description: 'Пока не участвовать в финансировании.',
-                    cost: 0,
-                    approval: -2,
-                    reward: 0
-                }
+                { id: 'fund', title: 'Помочь ремонту', description: 'Выделить средства на восстановление дороги.', cost: 2500, approval: 4, reward: 1200 },
+                { id: 'wait', title: 'Отложить ремонт', description: 'Пока не участвовать в финансировании.', cost: 0, approval: -2, reward: 0 }
             ]
         },
         {
@@ -67,22 +41,8 @@
             description: 'Общественная организация собирает помощь нуждающимся.',
             category: 'Благотворительность',
             choices: [
-                {
-                    id: 'donate',
-                    title: 'Сделать пожертвование',
-                    description: 'Помочь благотворительной организации.',
-                    cost: 1000,
-                    approval: 3,
-                    reward: 500
-                },
-                {
-                    id: 'refuse',
-                    title: 'Не участвовать',
-                    description: 'Отказаться от пожертвования.',
-                    cost: 0,
-                    approval: 0,
-                    reward: 0
-                }
+                { id: 'donate', title: 'Сделать пожертвование', description: 'Помочь благотворительной организации.', cost: 1000, approval: 3, reward: 500 },
+                { id: 'refuse', title: 'Не участвовать', description: 'Отказаться от пожертвования.', cost: 0, approval: 0, reward: 0 }
             ]
         },
         {
@@ -91,22 +51,8 @@
             description: 'В городе организуют торговую ярмарку.',
             category: 'Торговля',
             choices: [
-                {
-                    id: 'organize',
-                    title: 'Помочь организаторам',
-                    description: 'Поддержать проведение ярмарки.',
-                    cost: 1200,
-                    approval: 2,
-                    reward: 1000
-                },
-                {
-                    id: 'observe',
-                    title: 'Только посетить',
-                    description: 'Не выделять средства на организацию.',
-                    cost: 0,
-                    approval: 0,
-                    reward: 0
-                }
+                { id: 'organize', title: 'Помочь организаторам', description: 'Поддержать проведение ярмарки.', cost: 1200, approval: 2, reward: 1000 },
+                { id: 'observe', title: 'Только посетить', description: 'Не выделять средства.', cost: 0, approval: 0, reward: 0 }
             ]
         },
         {
@@ -115,22 +61,8 @@
             description: 'Жители хотят посадить деревья и благоустроить улицы.',
             category: 'Экология',
             choices: [
-                {
-                    id: 'plant',
-                    title: 'Поддержать озеленение',
-                    description: 'Внести вклад в благоустройство.',
-                    cost: 1800,
-                    approval: 4,
-                    reward: 700
-                },
-                {
-                    id: 'skip',
-                    title: 'Не участвовать',
-                    description: 'Оставить инициативу без поддержки.',
-                    cost: 0,
-                    approval: 0,
-                    reward: 0
-                }
+                { id: 'plant', title: 'Поддержать озеленение', description: 'Внести вклад в благоустройство.', cost: 1800, approval: 4, reward: 700 },
+                { id: 'skip', title: 'Не участвовать', description: 'Оставить инициативу без поддержки.', cost: 0, approval: 0, reward: 0 }
             ]
         },
         {
@@ -139,22 +71,90 @@
             description: 'Духовное учебное заведение приглашает горожан.',
             category: 'Образование',
             choices: [
-                {
-                    id: 'attend',
-                    title: 'Посетить мероприятие',
-                    description: 'Познакомиться с образовательной программой.',
-                    cost: 0,
-                    approval: 1,
-                    reward: 300
-                },
-                {
-                    id: 'skip',
-                    title: 'Не посещать',
-                    description: 'Пропустить мероприятие.',
-                    cost: 0,
-                    approval: 0,
-                    reward: 0
-                }
+                { id: 'attend', title: 'Посетить мероприятие', description: 'Познакомиться с образовательной программой.', cost: 0, approval: 1, reward: 300 },
+                { id: 'skip', title: 'Не посещать', description: 'Пропустить мероприятие.', cost: 0, approval: 0, reward: 0 }
+            ]
+        },
+
+        // Новые общественные события
+        {
+            id: 'hospital_emergency',
+            title: 'Чрезвычайная ситуация в больнице',
+            description: 'Больнице необходимы дополнительные медикаменты и оборудование.',
+            category: 'Здравоохранение',
+            choices: [
+                { id: 'help', title: 'Помочь больнице', description: 'Выделить деньги на медицинские нужды.', cost: 3000, approval: 7, reward: 900 },
+                { id: 'ignore', title: 'Не вмешиваться', description: 'Не выделять средства.', cost: 0, approval: -5, reward: 0 }
+            ]
+        },
+        {
+            id: 'police_recruitment',
+            title: 'Набор в полицию',
+            description: 'Городская полиция объявила дополнительный набор сотрудников.',
+            category: 'Правопорядок',
+            choices: [
+                { id: 'fund', title: 'Поддержать набор', description: 'Помочь обеспечить подготовку сотрудников.', cost: 2200, approval: 5, reward: 700 },
+                { id: 'decline', title: 'Отказаться от финансирования', description: 'Оставить набор без дополнительной поддержки.', cost: 0, approval: -2, reward: 0 }
+            ]
+        },
+        {
+            id: 'fire_emergency',
+            title: 'Пожарная тревога',
+            description: 'Пожарная служба просит помочь с обновлением оборудования.',
+            category: 'Безопасность',
+            choices: [
+                { id: 'equip', title: 'Помочь пожарным', description: 'Выделить средства на оборудование.', cost: 2800, approval: 6, reward: 800 },
+                { id: 'refuse', title: 'Отказаться', description: 'Не участвовать в финансировании.', cost: 0, approval: -4, reward: 0 }
+            ]
+        },
+        {
+            id: 'church_feast',
+            title: 'Престольный праздник',
+            description: 'Приход приглашает жителей на праздничное богослужение и общую трапезу.',
+            category: 'Церковь',
+            choices: [
+                { id: 'donate', title: 'Помочь приходу', description: 'Пожертвовать средства на организацию праздника.', cost: 1200, approval: 4, reward: 500 },
+                { id: 'visit', title: 'Просто посетить', description: 'Принять участие без пожертвования.', cost: 0, approval: 2, reward: 200 }
+            ]
+        },
+        {
+            id: 'school_repair',
+            title: 'Ремонт городской школы',
+            description: 'Школе требуется обновление классов и учебного оборудования.',
+            category: 'Образование',
+            choices: [
+                { id: 'fund', title: 'Профинансировать ремонт', description: 'Помочь школе.', cost: 2500, approval: 5, reward: 700 },
+                { id: 'postpone', title: 'Отложить решение', description: 'Вернуться к вопросу позднее.', cost: 0, approval: -2, reward: 0 }
+            ]
+        },
+        {
+            id: 'tax_debate',
+            title: 'Общественное обсуждение налогов',
+            description: 'Предприниматели предлагают пересмотреть городскую налоговую нагрузку.',
+            category: 'Государство',
+            choices: [
+                { id: 'dialogue', title: 'Провести переговоры', description: 'Организовать встречу с предпринимателями.', cost: 800, approval: 5, reward: 300 },
+                { id: 'reject', title: 'Отклонить предложение', description: 'Оставить действующие правила.', cost: 0, approval: -3, reward: 0 }
+            ]
+        },
+        {
+            id: 'public_transport',
+            title: 'Развитие общественного транспорта',
+            description: 'Жители просят улучшить транспортное сообщение между районами.',
+            category: 'Инфраструктура',
+            choices: [
+                { id: 'support', title: 'Поддержать развитие', description: 'Внести вклад в транспортную инфраструктуру.', cost: 3500, approval: 6, reward: 1000 },
+                { id: 'decline', title: 'Отложить проект', description: 'Не выделять средства сейчас.', cost: 0, approval: -2, reward: 0 }
+            ]
+        },
+        {
+            id: 'military_exercise',
+            title: 'Учения городской обороны',
+            description: 'Военные службы проводят плановую подготовку и просят поддержки.',
+            category: 'Оборона',
+            choices: [
+                { id: 'support', title: 'Поддержать подготовку', description: 'Помочь с организационными расходами.', cost: 3000, approval: 3, reward: 600 },
+                { id: 'decline', title: 'Не участвовать', description: 'Не выделять средства.', cost: 0, approval: -1, reward: 0 }
             ]
         }
     ];
@@ -163,7 +163,13 @@
         active: [],
         history: [],
         lastEventTime: 0,
-        completed: []
+        completed: [],
+        statistics: {
+            accepted: 0,
+            declined: 0,
+            moneySpent: 0,
+            moneyEarned: 0
+        }
     };
 
     let panel = null;
@@ -175,19 +181,32 @@
             const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
 
             if (saved && typeof saved === 'object') {
-                state = { ...state, ...saved };
+                state = {
+                    ...state,
+                    ...saved,
+                    active: Array.isArray(saved.active) ? saved.active : [],
+                    history: Array.isArray(saved.history) ? saved.history : [],
+                    completed: Array.isArray(saved.completed) ? saved.completed : [],
+                    statistics: {
+                        ...state.statistics,
+                        ...(saved.statistics || {})
+                    }
+                };
             }
         } catch (error) {
             console.warn('World events save error:', error);
         }
-
-        state.active = Array.isArray(state.active) ? state.active : [];
-        state.history = Array.isArray(state.history) ? state.history : [];
-        state.completed = Array.isArray(state.completed) ? state.completed : [];
     }
 
     function save() {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            return true;
+        } catch (error) {
+            console.warn('World events save error:', error);
+            notify('Не удалось сохранить события.');
+            return false;
+        }
     }
 
     function notify(message) {
@@ -199,9 +218,9 @@
     function getWallet() {
         if (
             window.BrandovProfessions &&
-            typeof BrandovProfessions.getState === 'function'
+            typeof window.BrandovProfessions.getState === 'function'
         ) {
-            return Number(BrandovProfessions.getState().wallet) || 0;
+            return Number(window.BrandovProfessions.getState().wallet) || 0;
         }
 
         return 0;
@@ -212,7 +231,7 @@
 
         if (
             !window.BrandovProfessions ||
-            typeof BrandovProfessions.addMoney !== 'function'
+            typeof window.BrandovProfessions.addMoney !== 'function'
         ) {
             return false;
         }
@@ -221,17 +240,16 @@
             return false;
         }
 
-        BrandovProfessions.addMoney(amount);
-
+        window.BrandovProfessions.addMoney(amount);
         return true;
     }
 
     function changeApproval(value) {
         if (
             window.BrandovGovernment &&
-            typeof BrandovGovernment.changeApproval === 'function'
+            typeof window.BrandovGovernment.changeApproval === 'function'
         ) {
-            BrandovGovernment.changeApproval(value);
+            window.BrandovGovernment.changeApproval(value);
         }
     }
 
@@ -316,7 +334,6 @@
         }
 
         if (choice.reward > 0 && !changeMoney(choice.reward)) {
-            // Если начисление награды невозможно, возвращаем стоимость.
             changeMoney(choice.cost);
             notify('Не удалось начислить награду.');
             return false;
@@ -324,20 +341,26 @@
 
         changeApproval(choice.approval);
 
+        state.statistics.accepted++;
+        state.statistics.moneySpent += choice.cost;
+        state.statistics.moneyEarned += choice.reward;
+
         const historyItem = {
             id: activeEvent.id,
             title: template.title,
+            category: template.category,
             choice: choice.title,
             date: new Date().toISOString(),
             cost: choice.cost,
-            reward: choice.reward
+            reward: choice.reward,
+            approval: choice.approval
         };
 
         state.history.unshift(historyItem);
         state.completed.push(activeEvent.id);
         state.active.splice(index, 1);
 
-        state.history = state.history.slice(0, 100);
+        state.history = state.history.slice(0, CONFIG.maxHistory);
 
         save();
         render();
@@ -360,11 +383,15 @@
             state.history.unshift({
                 id: event.id,
                 title: template ? template.title : event.id,
+                category: template ? template.category : 'Город',
                 choice: 'Время события истекло',
                 date: new Date().toISOString(),
                 cost: 0,
-                reward: 0
+                reward: 0,
+                approval: 0
             });
+
+            state.statistics.declined++;
         });
 
         state.active = state.active.filter(
@@ -372,6 +399,7 @@
         );
 
         if (expired.length) {
+            state.history = state.history.slice(0, CONFIG.maxHistory);
             save();
             render();
         }
@@ -385,10 +413,11 @@
 
         panel.style.cssText = `
             position:fixed;
-            inset:6% 6%;
+            inset:5% 5%;
             z-index:10003;
             display:none;
             overflow:auto;
+            box-sizing:border-box;
             padding:20px;
             color:#fff;
             background:rgba(13,19,29,.98);
@@ -413,6 +442,9 @@
 
         return `
             <div style="padding:15px;margin:12px 0;background:#243145;border-radius:10px">
+                <div style="font-size:11px;color:#d7b96b;margin-bottom:5px">
+                    ${template.category}
+                </div>
                 <h3 style="margin:0 0 7px">${template.title}</h3>
                 <div style="color:#b8c5d5;margin-bottom:10px">
                     ${template.description}
@@ -431,8 +463,8 @@
                         <span style="font-size:12px">${choice.description}</span>
                         <br>
                         <span style="font-size:12px">
-                            Расход: ${choice.cost} ₽ |
-                            Награда: ${choice.reward} ₽
+                            Расход: ${choice.cost.toLocaleString('ru-RU')} ₽ |
+                            Награда: ${choice.reward.toLocaleString('ru-RU')} ₽
                         </span>
                     </button>
                 `).join('')}
@@ -443,8 +475,10 @@
     function render() {
         if (!panel || panel.style.display === 'none') return;
 
+        const stats = state.statistics;
+
         panel.innerHTML = `
-            <div style="display:flex;justify-content:space-between;align-items:center">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
                 <div>
                     <h2 style="margin:0">СОБЫТИЯ ГОРОДА</h2>
                     <div style="color:#b8c5d5;margin-top:5px">
@@ -457,8 +491,12 @@
                 </button>
             </div>
 
-            <div style="margin:15px 0;padding:12px;background:#243145;border-radius:9px">
-                Баланс персонажа: ${getWallet().toLocaleString('ru-RU')} ₽
+            <div style="margin:15px 0;padding:12px;background:#243145;border-radius:9px;line-height:1.8">
+                <b>Баланс:</b> ${getWallet().toLocaleString('ru-RU')} ₽<br>
+                <b>Принято решений:</b> ${stats.accepted}<br>
+                <b>Истекло событий:</b> ${stats.declined}<br>
+                <b>Потрачено:</b> ${stats.moneySpent.toLocaleString('ru-RU')} ₽<br>
+                <b>Получено:</b> ${stats.moneyEarned.toLocaleString('ru-RU')} ₽
             </div>
 
             <h3>Активные события</h3>
@@ -466,9 +504,10 @@
                 '<div>Сейчас нет активных событий.</div>'}
 
             <h3>История города</h3>
-            ${state.history.slice(0, 12).map(item => `
+            ${state.history.slice(0, 15).map(item => `
                 <div style="padding:9px;border-bottom:1px solid #435064">
                     <b>${item.title}</b><br>
+                    <span style="color:#b8c5d5">${item.category || 'Город'}</span><br>
                     ${item.choice}<br>
                     <span style="font-size:12px;color:#b8c5d5">
                         Расход: ${item.cost} ₽, награда: ${item.reward} ₽
@@ -476,9 +515,21 @@
                 </div>
             `).join('') || '<div>История пока пуста.</div>'}
 
+            <h3>Дополнительные события</h3>
+            <div style="color:#b8c5d5;margin-bottom:8px">
+                Можно вручную запустить одно из доступных событий для проверки.
+            </div>
+            <select id="world-events-select"
+                style="width:100%;padding:11px;border-radius:7px;background:#202b3b;color:white">
+                ${CATALOG.map(item => `
+                    <option value="${item.id}">
+                        ${item.category}: ${item.title}
+                    </option>
+                `).join('')}
+            </select>
             <button id="world-events-test"
-                style="margin-top:15px;padding:10px 14px;border:0;border-radius:7px">
-                Создать событие
+                style="margin-top:10px;padding:10px 14px;border:0;border-radius:7px">
+                Создать выбранное событие
             </button>
         `;
 
@@ -486,7 +537,10 @@
             .addEventListener('click', close);
 
         panel.querySelector('#world-events-test')
-            .addEventListener('click', triggerRandomEvent);
+            .addEventListener('click', () => {
+                const id = panel.querySelector('#world-events-select').value;
+                createEvent(id);
+            });
 
         panel.querySelectorAll('[data-event]').forEach(button => {
             button.addEventListener('click', () => {
@@ -524,7 +578,7 @@
     function loop(timestamp) {
         if (!installed) return;
 
-        if (!lastLoop || timestamp - lastLoop >= 5000) {
+        if (!lastLoop || timestamp - lastLoop >= CONFIG.updateInterval) {
             update();
             lastLoop = timestamp;
         }
@@ -553,12 +607,15 @@
         trigger: createEvent,
         triggerRandom: triggerRandomEvent,
         resolve,
+
         getCatalog: () => CATALOG.map(item => ({
             ...item,
             choices: item.choices.map(choice => ({ ...choice }))
         })),
+
         getState: () => JSON.parse(JSON.stringify(state)),
         getConfig: () => ({ ...CONFIG }),
+
         reset: function () {
             localStorage.removeItem(STORAGE_KEY);
 
@@ -566,7 +623,13 @@
                 active: [],
                 history: [],
                 lastEventTime: 0,
-                completed: []
+                completed: [],
+                statistics: {
+                    accepted: 0,
+                    declined: 0,
+                    moneySpent: 0,
+                    moneyEarned: 0
+                }
             };
 
             save();
