@@ -7,18 +7,21 @@
     const CONFIG = {
         gravity: 24,
         jumpForce: 9,
-        groundY: null,
         playerRadius: 1.1,
-        collisionPadding: 1.2,
-        maxFallSpeed: 35
+        collisionPadding: 0.15,
+        maxFallSpeed: 35,
+        maxDelta: 0.04,
+        worldLimit: 1200,
+        groundY: 0
     };
 
     let installed = false;
-    let grounded = false;
+    let grounded = true;
     let verticalVelocity = 0;
     let previousPosition = null;
     let jumpRequested = false;
     let lastFrame = 0;
+    let playerReference = null;
 
     function getPlayer() {
         return typeof player !== 'undefined' ? player : null;
@@ -30,68 +33,55 @@
             : [];
     }
 
-    function getGroundHeight() {
-        const p = getPlayer();
-        if (!p) return 0;
-
-        if (CONFIG.groundY === null) {
-            CONFIG.groundY = p.position.y;
-        }
-
-        return CONFIG.groundY;
+    function isDriving() {
+        return (
+            (typeof isInCar !== 'undefined' && isInCar) ||
+            (typeof isInPlane !== 'undefined' && isInPlane)
+        );
     }
 
     function requestJump() {
         jumpRequested = true;
     }
 
-    function isNearGround(y, ground) {
-        return y <= ground + 0.08;
-    }
-
-    function jump() {
-        if (!grounded) return;
-
-        verticalVelocity = CONFIG.jumpForce;
-        grounded = false;
-    }
-
     function getBuildingBounds(building) {
         if (!building || !building.geometry) return null;
-
-        const T = typeof THREE !== 'undefined' ? THREE : null;
-        if (!T) return null;
+        if (typeof THREE === 'undefined') return null;
 
         building.updateMatrixWorld(true);
 
-        const box = new T.Box3().setFromObject(building);
+        const bounds = new THREE.Box3().setFromObject(building);
 
-        if (box.isEmpty()) return null;
-
-        return box;
+        return bounds.isEmpty() ? null : bounds;
     }
 
-    function collidesWithBuilding(x, z, y) {
-        const T = typeof THREE !== 'undefined' ? THREE : null;
-        if (!T) return false;
-
-        const point = new T.Vector3(x, y, z);
+    function collidesAt(x, z, y) {
+        const radius = CONFIG.playerRadius;
+        const playerBottom = y;
+        const playerTop = y + 2.8;
 
         for (const building of getBuildings()) {
             const bounds = getBuildingBounds(building);
             if (!bounds) continue;
 
-            const expanded = bounds.clone();
+            if (
+                playerTop <= bounds.min.y ||
+                playerBottom >= bounds.max.y
+            ) {
+                continue;
+            }
 
-            expanded.min.x -= CONFIG.playerRadius;
-            expanded.max.x += CONFIG.playerRadius;
-            expanded.min.z -= CONFIG.playerRadius;
-            expanded.max.z += CONFIG.playerRadius;
+            const minX = bounds.min.x - radius;
+            const maxX = bounds.max.x + radius;
+            const minZ = bounds.min.z - radius;
+            const maxZ = bounds.max.z + radius;
 
-            // Не считаем столкновением объекты выше головы персонажа.
-            if (point.y > bounds.max.y + 2) continue;
-
-            if (expanded.containsPoint(point)) {
+            if (
+                x > minX &&
+                x < maxX &&
+                z > minZ &&
+                z < maxZ
+            ) {
                 return true;
             }
         }
@@ -107,26 +97,36 @@
         const z = p.position.z;
         const y = p.position.y;
 
-        if (!collidesWithBuilding(x, z, y)) {
+        if (!collidesAt(x, z, y)) {
             previousPosition.x = x;
             previousPosition.z = z;
             return;
         }
 
-        // Сначала пробуем сохранить движение по одной оси.
-        const canMoveX = !collidesWithBuilding(
+        const canMoveX = !collidesAt(
             x,
             previousPosition.z,
             y
         );
 
-        const canMoveZ = !collidesWithBuilding(
+        const canMoveZ = !collidesAt(
             previousPosition.x,
             z,
             y
         );
 
-        if (canMoveX) {
+        if (canMoveX && canMoveZ) {
+            const dx = Math.abs(x - previousPosition.x);
+            const dz = Math.abs(z - previousPosition.z);
+
+            if (dx > dz) {
+                p.position.x = x;
+                p.position.z = previousPosition.z;
+            } else {
+                p.position.x = previousPosition.x;
+                p.position.z = z;
+            }
+        } else if (canMoveX) {
             p.position.z = previousPosition.z;
         } else if (canMoveZ) {
             p.position.x = previousPosition.x;
@@ -136,21 +136,34 @@
         }
     }
 
+    function jump() {
+        if (!grounded || isDriving()) return;
+
+        verticalVelocity = CONFIG.jumpForce;
+        grounded = false;
+    }
+
     function update(delta) {
         const p = getPlayer();
+
         if (!p || !p.position) return;
 
-        // Не вмешиваемся в движение автомобиля и самолёта.
-        if (
-            (typeof isInCar !== 'undefined' && isInCar) ||
-            (typeof isInPlane !== 'undefined' && isInPlane)
-        ) {
+        if (playerReference !== p) {
+            playerReference = p;
+            reset();
+        }
+
+        if (isDriving()) {
             previousPosition = null;
             verticalVelocity = 0;
+            grounded = true;
             return;
         }
 
-        const ground = getGroundHeight();
+        delta = Math.min(
+            Math.max(Number(delta) || 0, 0),
+            CONFIG.maxDelta
+        );
 
         if (!previousPosition) {
             previousPosition = {
@@ -164,23 +177,35 @@
             jump();
         }
 
-        verticalVelocity -= CONFIG.gravity * delta;
-        verticalVelocity = Math.max(
-            -CONFIG.maxFallSpeed,
-            verticalVelocity
-        );
+        if (!grounded) {
+            verticalVelocity -= CONFIG.gravity * delta;
+            verticalVelocity = Math.max(
+                -CONFIG.maxFallSpeed,
+                verticalVelocity
+            );
 
-        p.position.y += verticalVelocity * delta;
+            p.position.y += verticalVelocity * delta;
 
-        if (isNearGround(p.position.y, ground)) {
-            p.position.y = ground;
-            verticalVelocity = 0;
-            grounded = true;
+            if (p.position.y <= CONFIG.groundY) {
+                p.position.y = CONFIG.groundY;
+                verticalVelocity = 0;
+                grounded = true;
+            }
         } else {
-            grounded = false;
+            p.position.y = CONFIG.groundY;
         }
 
         resolveHorizontalCollision();
+
+        p.position.x = Math.max(
+            -CONFIG.worldLimit,
+            Math.min(CONFIG.worldLimit, p.position.x)
+        );
+
+        p.position.z = Math.max(
+            -CONFIG.worldLimit,
+            Math.min(CONFIG.worldLimit, p.position.z)
+        );
     }
 
     function loop(timestamp) {
@@ -189,12 +214,14 @@
         const seconds = timestamp / 1000;
 
         const delta = lastFrame
-            ? Math.min(seconds - lastFrame, 0.04)
+            ? Math.min(seconds - lastFrame, CONFIG.maxDelta)
             : 0;
 
         lastFrame = seconds;
 
-        if (delta > 0) update(delta);
+        if (delta > 0) {
+            update(delta);
+        }
 
         requestAnimationFrame(loop);
     }
@@ -210,18 +237,23 @@
         }
     }
 
-    function resetGround() {
+    function reset() {
         const p = getPlayer();
-        if (!p) return;
 
-        CONFIG.groundY = p.position.y;
         verticalVelocity = 0;
         grounded = true;
+        jumpRequested = false;
 
-        previousPosition = {
-            x: p.position.x,
-            z: p.position.z
-        };
+        if (p && p.position) {
+            p.position.y = CONFIG.groundY;
+
+            previousPosition = {
+                x: p.position.x,
+                z: p.position.z
+            };
+        } else {
+            previousPosition = null;
+        }
     }
 
     function install() {
@@ -231,15 +263,19 @@
 
         document.addEventListener('keydown', onKeyDown);
 
-        // Персонаж может появиться только после запуска игры.
-        const waitForPlayer = function () {
-            if (getPlayer()) {
-                resetGround();
+        function waitForPlayer() {
+            if (!installed) return;
+
+            const p = getPlayer();
+
+            if (p) {
+                playerReference = p;
+                reset();
                 requestAnimationFrame(loop);
             } else {
                 setTimeout(waitForPlayer, 300);
             }
-        };
+        }
 
         waitForPlayer();
 
@@ -250,7 +286,8 @@
         install,
         update,
         jump: requestJump,
-        reset: resetGround,
+        reset,
+
         getState: function () {
             return {
                 grounded,
@@ -258,11 +295,26 @@
                 groundY: CONFIG.groundY
             };
         },
+
         setGravity: function (value) {
-            CONFIG.gravity = Math.max(1, Math.min(60, Number(value) || 24));
+            CONFIG.gravity = Math.max(
+                1,
+                Math.min(60, Number(value) || 24)
+            );
         },
+
         setJumpForce: function (value) {
-            CONFIG.jumpForce = Math.max(1, Math.min(25, Number(value) || 9));
+            CONFIG.jumpForce = Math.max(
+                1,
+                Math.min(25, Number(value) || 9)
+            );
+        },
+
+        setPlayerRadius: function (value) {
+            CONFIG.playerRadius = Math.max(
+                0.3,
+                Math.min(3, Number(value) || 1.1)
+            );
         }
     };
 
