@@ -1,3 +1,4 @@
+
 (function () {
   'use strict';
 
@@ -16,26 +17,17 @@
     handbrakeFriction: 35,
     collisionRadius: 2.3,
     worldLimit: 1950,
+
     personWalkSpeed: 18,
-    personTurnSpeed: 1.35,
-    personInputSmooth: 8,
-    personDeadZone: 0.12
+    personTurnSpeed: 0.55,
+    personInputSmooth: 6,
+    personDeadZone: 0.15
   };
 
   let speedometer = null;
-  let previousAnimate = animate;
-  let lastDelta = 0;
   let installed = false;
   let smoothedPersonForward = 0;
   let smoothedPersonTurn = 0;
-
-  function toast(message) {
-    if (typeof showToast === 'function') {
-      showToast(message);
-    } else {
-      console.log(message);
-    }
-  }
 
   function decorateCar(car, index) {
     if (!car || car.userData.brandovCar) return;
@@ -102,11 +94,9 @@
 
     wheelPositions.forEach(position => {
       const wheel = new THREE.Mesh(wheelGeometry, wheelMaterial);
-
       wheel.rotation.z = Math.PI / 2;
       wheel.position.set(...position);
       wheel.castShadow = true;
-
       car.add(wheel);
       car.userData.vehiclePhysics.wheels.push(wheel);
     });
@@ -201,9 +191,7 @@
 
     speedometer.style.display = 'block';
 
-    const kmh = Math.round(Math.abs(speed) * 1.25);
-
-    value.textContent = kmh;
+    value.textContent = Math.round(Math.abs(speed) * 1.25);
     gear.textContent = speed > 1 ? 'D' : speed < -1 ? 'R' : 'N';
   }
 
@@ -229,9 +217,11 @@
     };
   }
 
-  function collidesAt(position, car) {
-    if (Math.abs(position.x) > CONFIG.worldLimit ||
-        Math.abs(position.z) > CONFIG.worldLimit) {
+  function collidesAt(position) {
+    if (
+      Math.abs(position.x) > CONFIG.worldLimit ||
+      Math.abs(position.z) > CONFIG.worldLimit
+    ) {
       return true;
     }
 
@@ -284,7 +274,6 @@
 
     const physics = car.userData.vehiclePhysics;
     const input = getDrivingInput();
-
     const maxForward = physics.maxSpeed || CONFIG.maxForwardSpeed;
 
     if (input.throttle > 0) {
@@ -293,7 +282,8 @@
       if (physics.speed > 2) {
         physics.speed -= CONFIG.braking * Math.abs(input.throttle) * delta;
       } else {
-        physics.speed -= CONFIG.acceleration * 0.65 * Math.abs(input.throttle) * delta;
+        physics.speed -= CONFIG.acceleration * 0.65 *
+          Math.abs(input.throttle) * delta;
       }
     } else {
       const drag = CONFIG.friction * delta;
@@ -334,13 +324,12 @@
     }
 
     const oldPosition = car.position.clone();
-
     const nextPosition = car.position.clone();
 
     nextPosition.x += Math.sin(car.rotation.y) * physics.speed * delta;
     nextPosition.z += Math.cos(car.rotation.y) * physics.speed * delta;
 
-    if (collidesAt(nextPosition, car)) {
+    if (collidesAt(nextPosition)) {
       physics.speed *= -0.12;
       nextPosition.copy(oldPosition);
     }
@@ -362,7 +351,6 @@
   function updatePerson(delta) {
     if (!player) return;
 
-    // Vertical joystick axis moves; horizontal axis turns.
     let forwardInput = 0;
     let turnInput = 0;
 
@@ -379,29 +367,40 @@
     forwardInput = Math.max(-1, Math.min(1, forwardInput));
     turnInput = Math.max(-1, Math.min(1, turnInput));
 
-    if (Math.abs(forwardInput) < CONFIG.personDeadZone) forwardInput = 0;
-    if (Math.abs(turnInput) < CONFIG.personDeadZone) turnInput = 0;
+    if (Math.abs(forwardInput) < CONFIG.personDeadZone) {
+      forwardInput = 0;
+    }
+
+    if (Math.abs(turnInput) < CONFIG.personDeadZone) {
+      turnInput = 0;
+    }
 
     const blend = 1 - Math.exp(-CONFIG.personInputSmooth * delta);
+
     smoothedPersonForward +=
       (forwardInput - smoothedPersonForward) * blend;
+
     smoothedPersonTurn +=
       (turnInput - smoothedPersonTurn) * blend;
 
-    // Turn smoothly without changing the camera's vertical angle.
+    // Плавный поворот без резких скачков.
     player.rotation.y +=
       smoothedPersonTurn * CONFIG.personTurnSpeed * delta;
 
-    // Backward input moves opposite the facing direction without turning.
+    // Движение строго по направлению взгляда.
+    // При движении назад персонаж не разворачивается.
     const directionX = Math.sin(player.rotation.y);
     const directionZ = Math.cos(player.rotation.y);
-    const distance = smoothedPersonForward * CONFIG.personWalkSpeed * delta;
+
+    const distance =
+      smoothedPersonForward * CONFIG.personWalkSpeed * delta;
 
     const next = player.position.clone();
+
     next.x += directionX * distance;
     next.z += directionZ * distance;
 
-    if (!collidesAt(next, null)) {
+    if (!collidesAt(next)) {
       player.position.copy(next);
     }
   }
@@ -410,7 +409,6 @@
     if (!currentCar) return;
 
     const input = getDrivingInput();
-
     const speed = 120;
 
     currentCar.rotation.y += input.steering * 0.8 * delta;
@@ -434,32 +432,40 @@
   function updateCamera() {
     if (!camera || !player) return;
 
-    // Keep the existing third-person camera while driving or flying.
     if ((isInCar || isInPlane) && currentCar) {
       const target = currentCar;
       const distance = isInPlane ? 55 : 17;
       const height = isInPlane ? 28 : 8;
 
       const offset = new THREE.Vector3(0, height, distance);
+
       offset.applyAxisAngle(
         new THREE.Vector3(0, 1, 0),
         target.rotation.y
       );
 
       const desired = target.position.clone().add(offset);
+
       camera.position.lerp(desired, 0.09);
+
       camera.lookAt(
         target.position.x,
         target.position.y + 2.5,
         target.position.z
       );
+
       return;
     }
 
-    // First-person camera: fixed eye height, looking horizontally forward.
     const eyeY = player.position.y + 1.65;
     const yaw = player.rotation.y;
-    camera.position.set(player.position.x, eyeY, player.position.z);
+
+    camera.position.set(
+      player.position.x,
+      eyeY,
+      player.position.z
+    );
+
     camera.lookAt(
       player.position.x + Math.sin(yaw) * 12,
       eyeY,
@@ -473,13 +479,10 @@
     if (!clock || !scene || !renderer || !camera) return;
 
     const delta = Math.min(clock.getDelta(), 0.05);
-    lastDelta = delta;
 
     if (isInsideInterior) {
-      camera.position.set(0, 15, 20);
-      camera.lookAt(0, 0, -10);
-
       updatePerson(delta);
+      updateCamera();
       renderer.render(scene, camera);
       return;
     }
@@ -505,8 +508,10 @@
 
     updateCamera();
 
-    if (window.BrandovEnvironment &&
-        typeof window.BrandovEnvironment.update === 'function') {
+    if (
+      window.BrandovEnvironment &&
+      typeof window.BrandovEnvironment.update === 'function'
+    ) {
       window.BrandovEnvironment.update(delta);
     }
 
@@ -536,13 +541,19 @@
 
   window.BrandovDriving = {
     install,
+
     getSpeed: function () {
-      if (!currentCar || !currentCar.userData.vehiclePhysics) return 0;
+      if (!currentCar || !currentCar.userData.vehiclePhysics) {
+        return 0;
+      }
+
       return currentCar.userData.vehiclePhysics.speed;
     },
+
     getConfig: function () {
       return Object.assign({}, CONFIG);
     },
+
     setMaxSpeed: function (value) {
       value = Number(value);
 
