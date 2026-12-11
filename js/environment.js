@@ -33,7 +33,6 @@
   let precipitationCount = 0;
   let hemisphereLight = null;
   let environmentSun = null;
-  let lastUpdate = 0;
   let active = false;
 
   function load() {
@@ -68,6 +67,8 @@
   }
 
   function makeInstancedObject(geometry, material, count, group, positions) {
+    if (!count) return null;
+
     const mesh = new THREE.InstancedMesh(geometry, material, count);
     const dummy = new THREE.Object3D();
 
@@ -76,21 +77,19 @@
       dummy.rotation.set(item.rx || 0, item.ry || 0, item.rz || 0);
       dummy.scale.set(item.sx || 1, item.sy || 1, item.sz || 1);
       dummy.updateMatrix();
-
       mesh.setMatrixAt(index, dummy.matrix);
     });
 
     mesh.instanceMatrix.needsUpdate = true;
     mesh.castShadow = false;
     mesh.receiveShadow = true;
-
     group.add(mesh);
 
     return mesh;
   }
 
   function createForest() {
-    if (!cityGroup) return;
+    if (typeof cityGroup === 'undefined' || !cityGroup) return;
 
     if (forestGroup && forestGroup.parent) {
       forestGroup.parent.remove(forestGroup);
@@ -104,7 +103,6 @@
 
     function isClear(x, z) {
       if (Math.hypot(x, z) < 280) return false;
-
       if (Math.hypot(x + 700, z + 700) < 100) return false;
 
       if (Array.isArray(buildings)) {
@@ -190,10 +188,7 @@
       });
     }
 
-    const trunkGeometry = new THREE.CylinderGeometry(
-      0.5, 0.8, 9, 7
-    );
-
+    const trunkGeometry = new THREE.CylinderGeometry(0.5, 0.8, 9, 7);
     const trunkMaterial = new THREE.MeshStandardMaterial({
       color: 0x604027,
       roughness: 1
@@ -206,42 +201,33 @@
       forestGroup,
       treePositions.map(item => ({
         ...item,
-        y: 4.5,
-        sx: item.sx,
-        sy: item.sy,
-        sz: item.sz
+        y: 4.5
       }))
     );
 
-    const crownGeometry = new THREE.ConeGeometry(
-      5, 13, 8
-    );
-
+    const crownGeometry = new THREE.ConeGeometry(5, 13, 8);
     const crownMaterial = new THREE.MeshStandardMaterial({
       color: 0x286a32,
       roughness: 1
     });
 
-    const crownPositions = treePositions.map(item => ({
-      x: item.x,
-      y: 12,
-      z: item.z,
-      sx: item.sx,
-      sy: item.sy,
-      sz: item.sz,
-      ry: item.ry
-    }));
-
     makeInstancedObject(
       crownGeometry,
       crownMaterial,
-      crownPositions.length,
+      treePositions.length,
       forestGroup,
-      crownPositions
+      treePositions.map(item => ({
+        x: item.x,
+        y: 12,
+        z: item.z,
+        sx: item.sx,
+        sy: item.sy,
+        sz: item.sz,
+        ry: item.ry
+      }))
     );
 
     const bushGeometry = new THREE.SphereGeometry(2.2, 7, 6);
-
     const bushMaterial = new THREE.MeshStandardMaterial({
       color: 0x347a38,
       roughness: 1
@@ -256,7 +242,6 @@
     );
 
     const rockGeometry = new THREE.DodecahedronGeometry(2.2, 0);
-
     const rockMaterial = new THREE.MeshStandardMaterial({
       color: 0x777b79,
       roughness: 1
@@ -301,7 +286,6 @@
 
     environmentSun.position.set(100, 150, 100);
     environmentSun.castShadow = false;
-
     scene.add(environmentSun);
   }
 
@@ -323,6 +307,9 @@
     }
 
     if (state.weather !== 'rain' && state.weather !== 'snow') {
+      precipitationPositions = null;
+      precipitationGeometry = null;
+      precipitationCount = 0;
       return;
     }
 
@@ -402,17 +389,8 @@
     const sky = new THREE.Color();
     const fog = new THREE.Color();
 
-    sky.setHSL(
-      0.56,
-      0.45,
-      0.12 + daylight * 0.36
-    );
-
-    fog.setHSL(
-      0.56,
-      0.25,
-      0.2 + daylight * 0.3
-    );
+    sky.setHSL(0.56, 0.45, 0.12 + daylight * 0.36);
+    fog.setHSL(0.56, 0.25, 0.2 + daylight * 0.3);
 
     if (state.weather === 'cloudy') {
       sky.lerp(new THREE.Color(0x737d89), 0.55);
@@ -474,7 +452,6 @@
     if (!WEATHER[type]) return false;
 
     state.weather = type;
-
     createPrecipitation();
     updateLighting();
     save();
@@ -484,7 +461,6 @@
     }
 
     render();
-
     return true;
   }
 
@@ -564,7 +540,6 @@
     `;
 
     document.body.append(launcher, panel);
-
     render();
   }
 
@@ -585,7 +560,6 @@
     `;
 
     button.addEventListener('click', callback);
-
     return button;
   }
 
@@ -597,7 +571,6 @@
     const heading = document.createElement('h2');
     heading.textContent = '🌍 ОКРУЖАЮЩИЙ МИР';
     heading.style.marginBottom = '15px';
-
     panel.appendChild(heading);
 
     const weatherTitle = document.createElement('h3');
@@ -617,12 +590,10 @@
     const timeTitle = document.createElement('h3');
     timeTitle.textContent = 'Время суток';
     timeTitle.style.marginTop = '18px';
-
     panel.appendChild(timeTitle);
 
     const timeLabel = document.createElement('p');
     timeLabel.textContent = 'Сейчас: ' + state.time.toFixed(1) + ':00';
-
     panel.appendChild(timeLabel);
 
     const timeInput = document.createElement('input');
@@ -642,7 +613,9 @@
 
     panel.appendChild(
       makeButton(
-        state.cycleEnabled ? 'Остановить смену времени' : 'Включить смену времени',
+        state.cycleEnabled
+          ? 'Остановить смену времени'
+          : 'Включить смену времени',
         () => {
           state.cycleEnabled = !state.cycleEnabled;
           save();
@@ -651,14 +624,11 @@
       )
     );
 
-    panel.appendChild(
-      makeButton('Закрыть', close)
-    );
+    panel.appendChild(makeButton('Закрыть', close));
   }
 
   function open() {
     if (!panel) createInterface();
-
     render();
     panel.style.display = 'block';
   }
@@ -668,7 +638,8 @@
   }
 
   function setup() {
-    if (!scene || !cityGroup) return;
+    if (typeof scene === 'undefined' || !scene) return;
+    if (typeof cityGroup === 'undefined' || !cityGroup) return;
 
     createLighting();
     createForest();
@@ -703,9 +674,11 @@
     close,
     setWeather,
     setTime,
+
     getState: function () {
       return Object.assign({}, state);
     },
+
     getWeatherList: function () {
       return Object.assign({}, WEATHER);
     }
