@@ -1,4 +1,3 @@
-
 (function () {
   'use strict';
 
@@ -16,13 +15,19 @@
     steeringSpeed: 1.65,
     handbrakeFriction: 35,
     collisionRadius: 2.3,
-    worldLimit: 1950
+    worldLimit: 1950,
+    personWalkSpeed: 18,
+    personTurnSpeed: 1.35,
+    personInputSmooth: 8,
+    personDeadZone: 0.12
   };
 
   let speedometer = null;
   let previousAnimate = animate;
   let lastDelta = 0;
   let installed = false;
+  let smoothedPersonForward = 0;
+  let smoothedPersonTurn = 0;
 
   function toast(message) {
     if (typeof showToast === 'function') {
@@ -357,47 +362,47 @@
   function updatePerson(delta) {
     if (!player) return;
 
-    let forward = 0;
-    let sideways = 0;
+    // Vertical joystick axis moves; horizontal axis turns.
+    let forwardInput = 0;
+    let turnInput = 0;
 
-    if (keys['w'] || keys['arrowup']) forward += 1;
-    if (keys['s'] || keys['arrowdown']) forward -= 1;
-    if (keys['a'] || keys['arrowleft']) sideways -= 1;
-    if (keys['d'] || keys['arrowright']) sideways += 1;
+    if (keys['w'] || keys['arrowup']) forwardInput += 1;
+    if (keys['s'] || keys['arrowdown']) forwardInput -= 1;
+    if (keys['a'] || keys['arrowleft']) turnInput -= 1;
+    if (keys['d'] || keys['arrowright']) turnInput += 1;
 
     if (joyActive) {
-      forward = -joyVec.y;
-      sideways = joyVec.x;
+      forwardInput = -joyVec.y;
+      turnInput = joyVec.x;
     }
 
-    const length = Math.hypot(forward, sideways);
+    forwardInput = Math.max(-1, Math.min(1, forwardInput));
+    turnInput = Math.max(-1, Math.min(1, turnInput));
 
-    if (length > 1) {
-      forward /= length;
-      sideways /= length;
-    }
+    if (Math.abs(forwardInput) < CONFIG.personDeadZone) forwardInput = 0;
+    if (Math.abs(turnInput) < CONFIG.personDeadZone) turnInput = 0;
 
-    const speed = 25;
+    const blend = 1 - Math.exp(-CONFIG.personInputSmooth * delta);
+    smoothedPersonForward +=
+      (forwardInput - smoothedPersonForward) * blend;
+    smoothedPersonTurn +=
+      (turnInput - smoothedPersonTurn) * blend;
 
-    const directionX =
-      Math.sin(player.rotation.y) * forward +
-      Math.cos(player.rotation.y) * sideways;
+    // Turn smoothly without changing the camera's vertical angle.
+    player.rotation.y +=
+      smoothedPersonTurn * CONFIG.personTurnSpeed * delta;
 
-    const directionZ =
-      Math.cos(player.rotation.y) * forward -
-      Math.sin(player.rotation.y) * sideways;
+    // Backward input moves opposite the facing direction without turning.
+    const directionX = Math.sin(player.rotation.y);
+    const directionZ = Math.cos(player.rotation.y);
+    const distance = smoothedPersonForward * CONFIG.personWalkSpeed * delta;
 
     const next = player.position.clone();
-
-    next.x += directionX * speed * delta;
-    next.z += directionZ * speed * delta;
+    next.x += directionX * distance;
+    next.z += directionZ * distance;
 
     if (!collidesAt(next, null)) {
       player.position.copy(next);
-    }
-
-    if (length > 0.1) {
-      player.rotation.y = Math.atan2(directionX, directionZ);
     }
   }
 
@@ -429,27 +434,36 @@
   function updateCamera() {
     if (!camera || !player) return;
 
-    const target =
-      (isInCar || isInPlane) && currentCar
-        ? currentCar
-        : player;
+    // Keep the existing third-person camera while driving or flying.
+    if ((isInCar || isInPlane) && currentCar) {
+      const target = currentCar;
+      const distance = isInPlane ? 55 : 17;
+      const height = isInPlane ? 28 : 8;
 
-    const distance = isInPlane ? 55 : isInCar ? 17 : 18;
-    const height = isInPlane ? 28 : isInCar ? 8 : 8;
+      const offset = new THREE.Vector3(0, height, distance);
+      offset.applyAxisAngle(
+        new THREE.Vector3(0, 1, 0),
+        target.rotation.y
+      );
 
-    const offset = new THREE.Vector3(0, height, distance);
-    offset.applyAxisAngle(
-      new THREE.Vector3(0, 1, 0),
-      target.rotation.y
-    );
+      const desired = target.position.clone().add(offset);
+      camera.position.lerp(desired, 0.09);
+      camera.lookAt(
+        target.position.x,
+        target.position.y + 2.5,
+        target.position.z
+      );
+      return;
+    }
 
-    const desired = target.position.clone().add(offset);
-
-    camera.position.lerp(desired, 0.09);
+    // First-person camera: fixed eye height, looking horizontally forward.
+    const eyeY = player.position.y + 1.65;
+    const yaw = player.rotation.y;
+    camera.position.set(player.position.x, eyeY, player.position.z);
     camera.lookAt(
-      target.position.x,
-      target.position.y + 2.5,
-      target.position.z
+      player.position.x + Math.sin(yaw) * 12,
+      eyeY,
+      player.position.z + Math.cos(yaw) * 12
     );
   }
 
